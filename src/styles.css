@@ -1,0 +1,63 @@
+:root {
+  --bg: #0b1218;
+  --panel: rgba(12, 18, 26, 0.9);
+  --text: #eef3f8;
+  --muted: #9aa8b8;
+  --pan: #2a6f97;
+  --rot: #5b8c5a;
+  --active: #1b9aaa;
+  --danger: #b3261e;
+  --warn: #c47a12;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+  font-family: "Segoe UI", system-ui, sans-serif; }
+#canvas-host { position: absolute; inset: 0; }
+#canvas-host canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+#hud {
+  position: absolute; z-index: 5; left: 12px; right: 12px; top: 12px;
+  max-width: 720px; margin: 0 auto;
+  background: var(--panel); backdrop-filter: blur(12px);
+  border-radius: 14px; padding: 10px 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.35);
+}
+.banner {
+  font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  color: #1a1208; background: #f0a020; border-radius: 8px;
+  padding: 6px 10px; text-align: center; margin-bottom: 8px;
+}
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.row.compact { margin-top: 8px; }
+.hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+button, select, .file, input[type="text"], input[type="password"] {
+  border: 0; border-radius: 10px; padding: 10px 12px; font-weight: 700; font-size: 13px;
+}
+button { color: #fff; cursor: pointer; }
+button.primary { background: #3d7ea6; }
+button.mode { background: var(--pan); }
+button.mode#btn-rotate { background: var(--rot); }
+button.mode.active { background: var(--active); outline: 2px solid #ffffff55; }
+button.danger { background: var(--danger); }
+select, .file, input[type="text"], input[type="password"] {
+  background: #1a2430; color: var(--text); font-weight: 600;
+}
+.file { display: inline-flex; align-items: center; cursor: pointer; }
+.file input { display: none; }
+.bridge input { flex: 1; min-width: 140px; }
+.level-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+#level-select { flex: 1; min-width: 120px; }
+.cut button { flex: 1; min-width: 72px; }
+.cut button.active { background: var(--warn); outline: 2px solid #ffffff55; }
+.status { margin: 8px 0 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+body.immersive #hud { opacity: 0.92; max-width: 420px; }
+body.immersive .bridge,
+body.immersive .row.compact:has(#model-select),
+body.immersive .hint { display: none; }

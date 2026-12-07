@@ -1,0 +1,21 @@
+{
+  "name": "holoview-webxr",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "HoloView WebXR viewer for XREAL / Android XR — pan & rotate like 0xr.space, reusing Living-app models and bridge STL contract.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "vite": "^6.0.3"
+  }
+}

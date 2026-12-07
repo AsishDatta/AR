@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <title>HoloView WebXR</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="hud">
+        <div class="banner">SECONDARY DISPLAY · NOT FOR NAVIGATION</div>
+        <div class="row">
+          <button type="button" id="btn-ar" class="primary">Enter AR</button>
+          <button type="button" id="btn-stop-spin" class="mode" hidden>Stop spin</button>
+          <button type="button" id="btn-close" class="danger">Close</button>
+        </div>
+        <p class="hint">right pinch = pan · left pinch = rotate · within 200 mm of model</p>
+        <div class="row compact">
+          <select id="model-select">
+            <option value="builtin:torusknot">Torus knot (demo)</option>
+            <option value="models/duck.glb">Duck (from Living app)</option>
+            <option value="models/helmet.glb">Helmet (from Living app)</option>
+          </select>
+          <label class="file">
+            Open STL / GLB
+            <input id="file-input" type="file" accept=".stl,.glb,.gltf,model/stl,model/gltf-binary" />
+          </label>
+        </div>
+        <div class="row compact bridge">
+          <input id="bridge-host" type="text" placeholder="Bridge host e.g. 192.168.1.10:8765" value="192.168.1.14:8765" />
+          <input id="bridge-token" type="password" placeholder="Token" value="total001" />
+          <button type="button" id="btn-bridge">Load bridge</button>
+        </div>
+        <div class="row compact" id="level-row" hidden>
+          <label class="level-label" for="level-select">Vertebra</label>
+          <select id="level-select" aria-label="Select vertebra level"></select>
+        </div>
+        <div class="row compact cut" id="cut-row" hidden>
+          <button type="button" id="btn-cut-toggle" class="mode">Cut: OFF</button>
+          <button type="button" id="btn-cut-minus" class="mode" title="Nudge −5 mm">Cut −</button>
+          <button type="button" id="btn-cut-plus" class="mode" title="Nudge +5 mm">Cut +</button>
+          <button type="button" id="btn-cut-reset" class="mode" title="Reset to scene center">Cut reset</button>
+        </div>
+        <p id="status" class="status">right pinch = pan · left pinch = rotate (within 200 mm). On XREAL: Enter AR.</p>
+      </div>
+      <div id="canvas-host"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
