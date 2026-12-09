@@ -27,6 +27,9 @@
             <input id="file-input" type="file" accept=".stl,.glb,.gltf,model/stl,model/gltf-binary" />
           </label>
         </div>
+        <div class="row compact bridge" id="relay-row" hidden>
+          <input id="bridge-relay" type="text" placeholder="Relay URL from the bridge PC" value="https://vsnet-protected-normal-linking.trycloudflare.com" autocomplete="off" />
+        </div>
         <div class="row compact bridge">
           <input id="bridge-host" type="text" placeholder="Bridge host e.g. 192.168.1.10:8765" value="192.168.1.14:8765" />
           <input id="bridge-token" type="password" placeholder="Token" value="total001" />

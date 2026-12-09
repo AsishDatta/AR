@@ -16,6 +16,33 @@ function sendJson(res, status, body) {
   res.end(raw);
 }
 
+/** Pages on the hosted Vercel site call this proxy through the public tunnel. */
+function isVercelViewerOrigin(origin) {
+  let host = "";
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== "https:") return false;
+    host = url.hostname;
+  } catch {
+    return false;
+  }
+  return (
+    host === "ar-iota-orcin.vercel.app" ||
+    host === "ar-asishs-projects-58d24a66.vercel.app" ||
+    host.endsWith("-asishs-projects-58d24a66.vercel.app")
+  );
+}
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (!origin || !isVercelViewerOrigin(origin)) return;
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  res.setHeader("Access-Control-Max-Age", "600");
+}
+
 function decodeBody(buffer, encoding) {
   const enc = String(encoding || "").toLowerCase();
   if (enc.includes("gzip")) return zlib.gunzipSync(buffer);
@@ -32,7 +59,13 @@ export function handleBridgeProxy(req, res) {
   const url = new URL(req.url || "/", "http://127.0.0.1");
   if (url.pathname !== "/api/bridge") return false;
 
+  applyCors(req, res);
   const method = req.method || "GET";
+  if (method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return true;
+  }
   if (method !== "GET" && method !== "HEAD") {
     sendJson(res, 405, { error: "Method not allowed." });
     return true;

@@ -53,13 +53,74 @@ export function parseBridgeHost(input) {
   return { host, port };
 }
 
+const RELAY_STORAGE_KEY = "holoview.bridgeRelay";
+
+/** "https://name.trycloudflare.com/anything" → "https://name.trycloudflare.com". */
+export function normalizeRelayOrigin(raw) {
+  let value = String(raw || "").trim();
+  if (!value) return "";
+  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+  return url.origin;
+}
+
+/** The hosted site has no LAN route. It must call the tunnel on the bridge PC. */
+export function pageNeedsPublicRelay() {
+  if (typeof location === "undefined") return false;
+  return location.hostname.endsWith(".vercel.app");
+}
+
+export function getBridgeRelayOrigin() {
+  if (!pageNeedsPublicRelay()) return "";
+  let raw = "";
+  try {
+    raw = localStorage.getItem(RELAY_STORAGE_KEY) || "";
+  } catch {
+    /* storage blocked */
+  }
+  if (!raw && typeof document !== "undefined") {
+    raw = document.getElementById("bridge-relay")?.value || "";
+  }
+  return normalizeRelayOrigin(raw);
+}
+
+export function rememberBridgeRelay(raw) {
+  const origin = normalizeRelayOrigin(raw);
+  try {
+    if (origin) localStorage.setItem(RELAY_STORAGE_KEY, origin);
+    else localStorage.removeItem(RELAY_STORAGE_KEY);
+  } catch {
+    /* storage blocked */
+  }
+  return origin;
+}
+
 export function bridgeProxyUrl(host, port, path) {
   const q = new URLSearchParams({
     host,
     port: String(port),
     path,
   });
-  return `/api/bridge?${q.toString()}`;
+  const relay = getBridgeRelayOrigin();
+  const base = relay ? `${relay}/api/bridge` : "/api/bridge";
+  return `${base}?${q.toString()}`;
+}
+
+export function bridgePoseSocketUrl() {
+  const relay = getBridgeRelayOrigin();
+  if (relay) {
+    const url = new URL(relay);
+    const proto = url.protocol === "https:" ? "wss:" : "ws:";
+    return `${proto}//${url.host}/api/bridge-pose`;
+  }
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${location.host}/api/bridge-pose`;
 }
 
 export function isAllowedBridgePath(path) {

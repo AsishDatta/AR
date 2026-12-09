@@ -11,7 +11,7 @@ import {
   getBridgeFocusLevels,
   setBridgeFocusLevel,
 } from "./loaders/modelLoader.js";
-import { parseBridgeHost } from "./bridge/contract.js";
+import { getBridgeRelayOrigin, pageNeedsPublicRelay, parseBridgeHost, rememberBridgeRelay } from "./bridge/contract.js";
 import { PoseStream, applyToolPose } from "./bridge/poseStream.js";
 import { applyCutPlane, clearCutPlane, refreshCutPlaneWorld } from "./bridge/cutPlane.js";
 import { createOriginGizmo } from "./ui/gizmo.js";
@@ -25,7 +25,21 @@ const modelSelect = document.getElementById("model-select");
 const fileInput = document.getElementById("file-input");
 const bridgeHost = document.getElementById("bridge-host");
 const bridgeToken = document.getElementById("bridge-token");
+const bridgeRelay = document.getElementById("bridge-relay");
+const relayRow = document.getElementById("relay-row");
 const btnBridge = document.getElementById("btn-bridge");
+
+if (relayRow) relayRow.hidden = !pageNeedsPublicRelay();
+if (bridgeRelay && pageNeedsPublicRelay()) {
+  const existing = getBridgeRelayOrigin();
+  if (existing) bridgeRelay.value = existing;
+  const origin = rememberBridgeRelay(bridgeRelay.value);
+  if (origin) bridgeRelay.value = origin;
+  bridgeRelay.addEventListener("change", () => {
+    const next = rememberBridgeRelay(bridgeRelay.value);
+    if (next) bridgeRelay.value = next;
+  });
+}
 const levelRow = document.getElementById("level-row");
 const levelSelect = document.getElementById("level-select");
 const cutRow = document.getElementById("cut-row");

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { bridgeProxyUrl, lpsPointToArMeters } from "./contract.js";
+import { bridgePoseSocketUrl, bridgeProxyUrl, lpsPointToArMeters } from "./contract.js";
 import { parseCutPlane } from "./cutPlane.js";
 
 const POSE_POLL_MS = 20; // ~50 Hz — ar_web_receiver_connection-2.md
@@ -185,8 +185,7 @@ export class PoseStream {
 
   _openUdp() {
     this._closeWs();
-    const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    const url = `${proto}//${location.host}/api/bridge-pose`;
+    const url = bridgePoseSocketUrl();
     const ws = new WebSocket(url);
     this._ws = ws;
 

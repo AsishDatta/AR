@@ -6,6 +6,8 @@ import {
   arExtentFromBoundsMm,
   bridgeProxyUrl,
   fitScaleFromExtent,
+  getBridgeRelayOrigin,
+  pageNeedsPublicRelay,
   parseBridgeHost,
   parseManifest,
 } from "../bridge/contract.js";
@@ -374,6 +376,10 @@ async function bridgeFetch(host, port, token, path) {
       cache: "no-store",
     });
   } catch (err) {
+    const relay = getBridgeRelayOrigin();
+    if (relay) {
+      throw new Error(`Cannot reach the relay at ${relay}. Keep the tunnel running on the bridge PC.`);
+    }
     throw new Error(`Cannot reach the HoloView server (${err.message || err}). Restart npm run dev and reload this page.`);
   }
   if (res.status === 401 || res.status === 403) throw new Error("Wrong pairing token.");
@@ -400,6 +406,9 @@ async function bridgeFetch(host, port, token, path) {
 export async function loadFromBridge(hostText, tokenText, { targetSize = 0.45, onProgress } = {}) {
   const token = String(tokenText || "").trim();
   if (!token) throw new Error("Enter the pairing token.");
+  if (pageNeedsPublicRelay() && !getBridgeRelayOrigin()) {
+    throw new Error("Enter the relay URL from the bridge PC (the trycloudflare.com link).");
+  }
   const { host, port } = parseBridgeHost(hostText);
   const progress = (msg) => onProgress?.(msg);
 
