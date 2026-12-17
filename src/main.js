@@ -329,8 +329,6 @@ function syncViewerChrome() {
       ? "Viewer ready. Drag to orbit the view."
       : "Load a model on the left to begin.";
   }
-  const showStage = occupied && !exclusive;
-  if (typeof grid !== "undefined") grid.visible = showStage;
 }
 
 function clearLevelSelect() {
@@ -650,8 +648,6 @@ function applyExclusiveView() {
   boneLayer.visible = boneOn;
   vesselLayer.visible = vesselsOn;
   mainLayer.visible = !boneOn && !vesselsOn;
-  const solo = boneOn || vesselsOn;
-  grid.visible = !solo;
   syncAnatomyButtons();
 }
 
