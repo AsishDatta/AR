@@ -63,6 +63,7 @@
           <div class="tool-strip">
             <button type="button" id="btn-panel" class="tool-toggle" aria-expanded="false" aria-controls="view-tools" title="Views">▸</button>
             <div id="view-tools" class="view-tools" hidden>
+              <button type="button" id="btn-both" class="mode">Show both</button>
               <button type="button" id="btn-bone" class="mode">Show bone</button>
               <button type="button" id="btn-vessels" class="mode">Show vessels</button>
               <button type="button" id="btn-segment" class="mode">Segmentation</button>
@@ -108,6 +109,7 @@
         </aside>
 
         <main id="canvas-host">
+          <button type="button" id="btn-fullscreen" class="fullscreen-btn" aria-pressed="false">Full screen</button>
           <div id="viewport-empty">
             <p class="empty-kicker">PLANATOMY</p>
             <p>Load an STL or PLY<br />to display here</p>

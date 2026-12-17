@@ -31,6 +31,7 @@ const vesselUrlForm = document.getElementById("vessel-url-form");
 const vesselUrlInput = document.getElementById("vessel-url");
 const btnBone = document.getElementById("btn-bone");
 const btnVessels = document.getElementById("btn-vessels");
+const btnBoth = document.getElementById("btn-both");
 const boneInput = document.getElementById("bone-input");
 const vesselInput = document.getElementById("vessel-input");
 const bridgeHost = document.getElementById("bridge-host");
@@ -640,6 +641,7 @@ function swapLayer(layer, root) {
 function syncAnatomyButtons() {
   if (btnBone) btnBone.classList.toggle("active", exclusive === "bone");
   if (btnVessels) btnVessels.classList.toggle("active", exclusive === "vessels");
+  if (btnBoth) btnBoth.classList.toggle("active", exclusive == null && mainLayer.children.length > 0);
 }
 
 function applyExclusiveView() {
@@ -746,6 +748,22 @@ fileInput?.addEventListener("change", async () => {
 bindAddressForm(modelUrlForm, modelUrlInput, loadModelAddress);
 bindAddressForm(boneUrlForm, boneUrlInput, loadBoneAddress);
 bindAddressForm(vesselUrlForm, vesselUrlInput, loadVesselAddress);
+
+btnBoth?.addEventListener("click", async () => {
+  const showingBoth = mainLayer.children[0]?.name === "ct_bone_vessels.stl";
+  if (!showingBoth) {
+    try {
+      await loadModelAddress(DEFAULT_MODEL_URL);
+    } catch (err) {
+      console.error(err);
+      setStatus(`Load failed: ${err.message || err}`);
+      return;
+    }
+  }
+  exclusive = null;
+  applyExclusiveView();
+  setStatus("Showing ct_bone_vessels.stl");
+});
 
 btnBone?.addEventListener("click", () => {
   if (!boneReady) {
@@ -905,6 +923,39 @@ function fitCanvas() {
 fitCanvas();
 window.addEventListener("resize", fitCanvas);
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(fitCanvas).observe(canvasHost);
+
+const btnFullscreen = document.getElementById("btn-fullscreen");
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
+function syncFullscreenButton() {
+  if (!btnFullscreen) return;
+  const on = fullscreenElement() === canvasHost;
+  btnFullscreen.textContent = on ? "Exit" : "Full screen";
+  btnFullscreen.setAttribute("aria-pressed", on ? "true" : "false");
+}
+btnFullscreen?.addEventListener("click", async () => {
+  try {
+    if (fullscreenElement() === canvasHost) {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else document.webkitExitFullscreen?.();
+    } else if (canvasHost.requestFullscreen) {
+      await canvasHost.requestFullscreen();
+    } else {
+      canvasHost.webkitRequestFullscreen?.();
+    }
+  } catch (err) {
+    setStatus(`Full screen unavailable: ${err.message || err}`);
+  }
+});
+document.addEventListener("fullscreenchange", () => {
+  syncFullscreenButton();
+  requestAnimationFrame(fitCanvas);
+});
+document.addEventListener("webkitfullscreenchange", () => {
+  syncFullscreenButton();
+  requestAnimationFrame(fitCanvas);
+});
 
 /* AR session placement commented out.
 renderer.xr.addEventListener("sessionstart", () => {
