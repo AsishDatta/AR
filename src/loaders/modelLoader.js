@@ -22,7 +22,7 @@ const gltfLoader = new GLTFLoader();
 const stlLoader = new STLLoader();
 const plyLoader = new PLYLoader();
 
-function fitAndCenter(root, targetSize = 0.35) {
+export function fitModel(root, targetSize = 0.35) {
   root.position.set(0, 0, 0);
   root.scale.set(1, 1, 1);
   root.updateMatrixWorld(true);
@@ -372,7 +372,7 @@ export async function loadFromUrl(url, { targetSize = 0.35, color } = {}) {
     const root = new THREE.Group();
     root.name = "modelRoot";
     root.add(lower.endsWith(".ply") ? meshFromPlyBuffer(buffer, color) : meshFromStlBuffer(buffer, color));
-    return fitAndCenter(root, targetSize);
+    return fitModel(root, targetSize);
   }
 
   const gltf = await gltfLoader.loadAsync(url);
@@ -380,7 +380,7 @@ export async function loadFromUrl(url, { targetSize = 0.35, color } = {}) {
   root.name = "modelRoot";
   root.add(gltf.scene);
   applyDefaultMaterial(root);
-  return fitAndCenter(root, targetSize);
+  return fitModel(root, targetSize);
 }
 
 export async function loadFromFile(file, { targetSize = 0.35, color } = {}) {
@@ -391,14 +391,14 @@ export async function loadFromFile(file, { targetSize = 0.35, color } = {}) {
     const root = new THREE.Group();
     root.name = "modelRoot";
     root.add(meshFromStlBuffer(buffer, color));
-    return fitAndCenter(root, targetSize);
+    return fitModel(root, targetSize);
   }
 
   if (name.endsWith(".ply")) {
     const root = new THREE.Group();
     root.name = "modelRoot";
     root.add(meshFromPlyBuffer(buffer, color));
-    return fitAndCenter(root, targetSize);
+    return fitModel(root, targetSize);
   }
 
   if (name.endsWith(".glb") || name.endsWith(".gltf")) {

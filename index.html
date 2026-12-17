@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>PLANATOMY</title>
     <link rel="icon" href="/planatomy_icon.png" />
     <link rel="stylesheet" href="/src/styles.css" />
@@ -67,6 +67,7 @@
               <button type="button" id="btn-bone" class="mode">Show bone</button>
               <button type="button" id="btn-vessels" class="mode">Show vessels</button>
               <button type="button" id="btn-segment" class="mode">Segmentation</button>
+              <button type="button" id="btn-reset" class="mode">Reset</button>
               <button type="button" id="btn-muscle" class="mode">Muscle view</button>
             </div>
           </div>
@@ -110,6 +111,30 @@
 
         <main id="canvas-host">
           <button type="button" id="btn-fullscreen" class="fullscreen-btn" aria-pressed="false">Full screen</button>
+          <div id="segment-panel" class="segment-panel" hidden>
+            <h3>Segmentation</h3>
+            <p>Drag a box face to cut away the extra part. Apply keeps the inside and shows that new STL.</p>
+            <div class="bound-grid">
+              <label for="seg-xmin">X min</label>
+              <input id="seg-xmin" type="number" step="0.1" />
+              <label for="seg-xmax">X max</label>
+              <input id="seg-xmax" type="number" step="0.1" />
+              <label for="seg-ymin">Y min</label>
+              <input id="seg-ymin" type="number" step="0.1" />
+              <label for="seg-ymax">Y max</label>
+              <input id="seg-ymax" type="number" step="0.1" />
+              <label for="seg-zmin">Z min</label>
+              <input id="seg-zmin" type="number" step="0.1" />
+              <label for="seg-zmax">Z max</label>
+              <input id="seg-zmax" type="number" step="0.1" />
+            </div>
+            <div class="segment-actions">
+              <button type="button" id="btn-seg-fit">Fit box</button>
+              <button type="button" id="btn-seg-reset">Reset</button>
+              <button type="button" id="btn-seg-cancel">Cancel</button>
+            </div>
+            <button type="button" id="btn-seg-apply" class="segment-apply">Apply</button>
+          </div>
           <div id="viewport-empty">
             <p class="empty-kicker">PLANATOMY</p>
             <p>Load an STL or PLY<br />to display here</p>

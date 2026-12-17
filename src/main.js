@@ -16,6 +16,7 @@ import { getBridgeRelayOrigin, pageNeedsPublicRelay, parseBridgeHost, rememberBr
 import { PoseStream, applyToolPose } from "./bridge/poseStream.js";
 import { applyCutPlane, clearCutPlane, refreshCutPlaneWorld } from "./bridge/cutPlane.js";
 import { Manipulator } from "./xr/manipulator.js";
+import { createCropSession, restoreOriginal } from "./segment/cropSession.js";
 
 const statusEl = document.getElementById("status");
 const btnAr = document.getElementById("btn-ar");
@@ -316,12 +317,14 @@ function syncViewerChrome() {
   const readyEl = document.getElementById("sum-ready");
   const empty = document.getElementById("viewport-empty");
   const chip = document.getElementById("case-chip");
+  const shownLayer = exclusive === "bone" ? boneLayer : exclusive === "vessels" ? vesselLayer : mainLayer;
+  const shownName = shownLayer?.children[0]?.name;
   if (modelEl) modelEl.textContent = hasMain ? mainLayer.children[0].name || "Loaded" : "—";
   if (boneEl) boneEl.textContent = !boneReady ? "—" : exclusive === "bone" ? "Visible" : "Loaded";
   if (vesselEl) vesselEl.textContent = !vesselsReady ? "—" : exclusive === "vessels" ? "Visible" : "Loaded";
   if (empty) empty.hidden = occupied;
   if (chip) {
-    chip.textContent = occupied ? "Model loaded" : "No model loaded";
+    chip.textContent = occupied ? (shownName || "Model loaded") : "No model loaded";
     chip.classList.toggle("is-live", occupied);
   }
   if (readyEl) {
@@ -445,6 +448,7 @@ content.add(modelAnchor);
 
 /** null = the loaded STL/PLY, "bone" = bone only, "vessels" = vessels only */
 let exclusive = null;
+let cropSession = null;
 let boneReady = false;
 let vesselsReady = false;
 
@@ -618,6 +622,7 @@ const BONE_COLOR = 0xf0e6d2;
 const VESSEL_COLOR = 0xd7263d;
 
 function disposeObject(obj) {
+  obj.userData?.original?.geometry?.dispose?.();
   obj.traverse((child) => {
     if (child.geometry) child.geometry.dispose?.();
     if (child.material) {
@@ -628,6 +633,7 @@ function disposeObject(obj) {
 }
 
 function swapLayer(layer, root) {
+  cropSession?.close();
   while (layer.children.length) {
     const child = layer.children[0];
     layer.remove(child);
@@ -643,6 +649,7 @@ function syncAnatomyButtons() {
 }
 
 function applyExclusiveView() {
+  cropSession?.close();
   const boneOn = exclusive === "bone";
   const vesselsOn = exclusive === "vessels";
   boneLayer.visible = boneOn;
@@ -746,8 +753,9 @@ bindAddressForm(boneUrlForm, boneUrlInput, loadBoneAddress);
 bindAddressForm(vesselUrlForm, vesselUrlInput, loadVesselAddress);
 
 btnBoth?.addEventListener("click", async () => {
-  const showingBoth = mainLayer.children[0]?.name === "ct_bone_vessels.stl";
-  if (!showingBoth) {
+  const mainName = mainLayer.children[0]?.name || "";
+  const keepCurrent = mainName === "ct_bone_vessels.stl" || mainName === "ct_bone_vessels_crop.stl";
+  if (!keepCurrent) {
     try {
       await loadModelAddress(DEFAULT_MODEL_URL);
     } catch (err) {
@@ -758,7 +766,7 @@ btnBoth?.addEventListener("click", async () => {
   }
   exclusive = null;
   applyExclusiveView();
-  setStatus("Showing ct_bone_vessels.stl");
+  setStatus(`Showing ${mainLayer.children[0]?.name || "ct_bone_vessels.stl"}`);
 });
 
 btnBone?.addEventListener("click", () => {
@@ -1051,6 +1059,16 @@ function bindPanelToggle(button, panel, openedMark, closedMark) {
   button?.addEventListener("click", () => {
     if (!panel || !button) return;
     const open = panel.hidden;
+    if (open && window.matchMedia("(max-width: 760px)").matches) {
+      for (const other of document.querySelectorAll("#view-tools, #patient-panel")) {
+        if (other === panel || other.hidden) continue;
+        other.hidden = true;
+        const otherBtn = document.querySelector(`[aria-controls="${other.id}"]`);
+        if (!otherBtn) continue;
+        otherBtn.setAttribute("aria-expanded", "false");
+        otherBtn.textContent = other.id === "view-tools" ? "▸" : "◂";
+      }
+    }
     panel.hidden = !open;
     button.setAttribute("aria-expanded", open ? "true" : "false");
     button.textContent = open ? openedMark : closedMark;
@@ -1071,7 +1089,43 @@ function hidePermission() {
   const permit = document.getElementById("permit");
   if (permit) permit.hidden = true;
 }
-document.getElementById("btn-segment")?.addEventListener("click", () => showPermission("Segmentation"));
+function visibleAnatomyMesh() {
+  const layer = exclusive === "bone" ? boneLayer : exclusive === "vessels" ? vesselLayer : mainLayer;
+  if (!layer?.visible) return null;
+  let mesh = null;
+  layer.traverse((child) => {
+    if (mesh || !child.isMesh || child.userData.cropHandle) return;
+    mesh = child;
+  });
+  return mesh;
+}
+
+cropSession = createCropSession({
+  camera,
+  domElement: renderer.domElement,
+  getMesh: visibleAnatomyMesh,
+  onStatus: setStatus,
+  onOpenChange(open) {
+    document.getElementById("btn-segment")?.classList.toggle("active", open);
+  },
+  onCropped({ name, triangles }) {
+    setStatus(`Showing ${name} · ${triangles.toLocaleString()} triangles`);
+  },
+});
+
+document.getElementById("btn-segment")?.addEventListener("click", () => cropSession.toggle());
+
+function resetVisibleModel() {
+  cropSession?.close();
+  const restored = restoreOriginal(visibleAnatomyMesh());
+  if (!restored) {
+    setStatus("Already showing the original model");
+    return;
+  }
+  setStatus(`Reset to ${restored.name} · ${restored.triangles.toLocaleString()} triangles`);
+}
+document.getElementById("btn-reset")?.addEventListener("click", resetVisibleModel);
+document.getElementById("btn-seg-reset")?.addEventListener("click", resetVisibleModel);
 document.getElementById("btn-muscle")?.addEventListener("click", () => showPermission("Muscle view"));
 document.getElementById("permit-close")?.addEventListener("click", hidePermission);
 document.getElementById("permit")?.addEventListener("click", (event) => {
