@@ -61,11 +61,13 @@
       <div class="workspace">
         <aside class="rail rail-left">
           <div class="tool-strip">
-            <button type="button" id="btn-panel" class="tool-toggle" aria-expanded="false" aria-controls="load-panel" title="Spatial viewer" hidden>▸</button>
-            <button type="button" id="btn-bone" class="mode">Show bone</button>
-            <button type="button" id="btn-vessels" class="mode">Show vessels</button>
-            <button type="button" id="btn-segment" class="mode">Segmentation</button>
-            <button type="button" id="btn-muscle" class="mode">Muscle view</button>
+            <button type="button" id="btn-panel" class="tool-toggle" aria-expanded="false" aria-controls="view-tools" title="Views">▸</button>
+            <div id="view-tools" class="view-tools" hidden>
+              <button type="button" id="btn-bone" class="mode">Show bone</button>
+              <button type="button" id="btn-vessels" class="mode">Show vessels</button>
+              <button type="button" id="btn-segment" class="mode">Segmentation</button>
+              <button type="button" id="btn-muscle" class="mode">Muscle view</button>
+            </div>
           </div>
           <div class="rail-body" id="load-panel" hidden>
             <h2>Spatial Viewer</h2>
@@ -113,6 +115,8 @@
         </main>
 
         <aside class="rail rail-right">
+          <button type="button" id="btn-patient-panel" class="tool-toggle" aria-expanded="false" aria-controls="patient-panel" title="Patient information">◂</button>
+          <div id="patient-panel" class="patient-panel" hidden>
           <section class="summary patient-card">
             <h3>Patient information</h3>
             <dl>
@@ -179,6 +183,7 @@
             <h3>Readiness</h3>
             <p id="sum-ready">Load a model on the left to begin.</p>
           </section>
+          </div>
         </aside>
       </div>
 

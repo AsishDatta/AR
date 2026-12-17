@@ -322,7 +322,7 @@ html, body {
   min-width: 0;
   overflow: hidden;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(180px, 250px);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   background: #000;
 }
 
@@ -338,13 +338,18 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 132px;
-  flex: 0 0 132px;
+  width: auto;
+  flex: 0 0 auto;
   padding: 8px;
   background: var(--toolbar);
-  border-right: 1px solid var(--border);
 }
-.tool-toggle[hidden] { display: none; }
+.tool-strip:has(.view-tools:not([hidden])) { width: 132px; }
+.view-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.view-tools[hidden] { display: none; }
 .tool-toggle {
   align-self: flex-start;
   width: 28px;
@@ -364,10 +369,19 @@ html, body {
 .rail-right {
   border-left-width: 1px;
   flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
-  padding: 10px;
+  padding: 8px;
   overflow: auto;
+  background: var(--toolbar);
 }
+.patient-panel {
+  width: 230px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.patient-panel[hidden] { display: none; }
 .rail-spine {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
@@ -663,7 +677,7 @@ button.mode.active {
 ::-webkit-scrollbar-track { background: var(--bg-dark); }
 
 @media (max-width: 1180px) {
-  .workspace { grid-template-columns: auto minmax(0, 1fr) 200px; }
+  .workspace { grid-template-columns: auto minmax(0, 1fr) auto; }
   .hud-status { display: none; }
 }
 @media (max-width: 640px) {

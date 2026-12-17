@@ -1014,16 +1014,18 @@ document.getElementById("splash-dismiss")?.addEventListener("click", dismissSpla
 document.getElementById("btn-bone-file")?.addEventListener("click", () => boneInput?.click());
 document.getElementById("btn-vessels-file")?.addEventListener("click", () => vesselInput?.click());
 
-const loadPanel = document.getElementById("load-panel");
-const btnPanel = document.getElementById("btn-panel");
-btnPanel?.addEventListener("click", () => {
-  if (!loadPanel || !btnPanel) return;
-  const open = loadPanel.hidden;
-  loadPanel.hidden = !open;
-  btnPanel.setAttribute("aria-expanded", open ? "true" : "false");
-  btnPanel.textContent = open ? "◂" : "▸";
-  requestAnimationFrame(fitCanvas);
-});
+function bindPanelToggle(button, panel, openedMark, closedMark) {
+  button?.addEventListener("click", () => {
+    if (!panel || !button) return;
+    const open = panel.hidden;
+    panel.hidden = !open;
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    button.textContent = open ? openedMark : closedMark;
+    requestAnimationFrame(fitCanvas);
+  });
+}
+bindPanelToggle(document.getElementById("btn-panel"), document.getElementById("view-tools"), "◂", "▸");
+bindPanelToggle(document.getElementById("btn-patient-panel"), document.getElementById("patient-panel"), "▸", "◂");
 
 function showPermission(feature) {
   const permit = document.getElementById("permit");
