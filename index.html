@@ -65,19 +65,31 @@
             <h2>Spatial Viewer</h2>
             <section class="card">
               <header><span class="idx">1</span> Model</header>
-              <p class="card-hint">STL or PLY mesh for the 3D view.</p>
+              <p class="card-hint">STL or PLY from this computer, or an address the browser can fetch.</p>
               <label class="file primary">
                 Load STL / PLY
                 <input id="file-input" type="file" accept=".stl,.ply,model/stl" />
               </label>
+              <form class="url-load" id="model-url-form">
+                <input id="model-url" type="text" inputmode="url" placeholder="/models/scan.stl or https://…" autocomplete="off" spellcheck="false" aria-label="Model address" />
+                <button type="submit">Load</button>
+              </form>
             </section>
             <section class="card">
               <header><span class="idx">2</span> Anatomy layers</header>
-              <p class="card-hint">Bone and vessels stay hidden until you show them.</p>
+              <p class="card-hint">Bone and vessels stay hidden until you show them. A file or an address both work.</p>
               <div class="card-actions">
                 <button type="button" id="btn-bone" class="mode">Load Bone</button>
                 <button type="button" id="btn-vessels" class="mode">Load Vessels</button>
               </div>
+              <form class="url-load" id="bone-url-form">
+                <input id="bone-url" type="text" inputmode="url" placeholder="Bone .stl address" autocomplete="off" spellcheck="false" aria-label="Bone address" />
+                <button type="submit">Load</button>
+              </form>
+              <form class="url-load" id="vessel-url-form">
+                <input id="vessel-url" type="text" inputmode="url" placeholder="Vessels .stl address" autocomplete="off" spellcheck="false" aria-label="Vessels address" />
+                <button type="submit">Load</button>
+              </form>
             </section>
             <section class="card">
               <header><span class="idx">3</span> Orbit</header>

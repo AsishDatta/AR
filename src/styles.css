@@ -426,6 +426,34 @@ button.mode, .file {
   border-color: var(--accent-dim);
   font-weight: 700;
 }
+.url-load {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.url-load input {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 7px 8px;
+  font-size: 11px;
+  font-family: var(--mono);
+}
+.url-load button {
+  border: 1px solid var(--accent-dim);
+  background: var(--bg-panel);
+  color: var(--accent);
+  border-radius: 4px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--ui);
+  cursor: pointer;
+}
+.url-load button:hover { background: rgba(0, 184, 204, 0.12); }
 .file.primary:hover, button.mode:hover {
   background: var(--bg-hover);
   border-color: var(--accent);

@@ -306,16 +306,21 @@ export function createDemoMesh() {
   return root;
 }
 
-export async function loadFromUrl(url, { targetSize = 0.35 } = {}) {
-  const lower = url.split("?")[0].toLowerCase();
+export async function loadFromUrl(url, { targetSize = 0.35, color } = {}) {
+  const lower = url.split("?")[0].split("#")[0].toLowerCase();
   if (lower.endsWith(".stl") || lower.endsWith(".ply")) {
-    const buffer = await fetch(url).then((r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return r.arrayBuffer();
-    });
+    let buffer;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      buffer = await response.arrayBuffer();
+    } catch (err) {
+      if (err instanceof TypeError) throw new Error("Cannot fetch that address");
+      throw err;
+    }
     const root = new THREE.Group();
     root.name = "modelRoot";
-    root.add(lower.endsWith(".ply") ? meshFromPlyBuffer(buffer) : meshFromStlBuffer(buffer));
+    root.add(lower.endsWith(".ply") ? meshFromPlyBuffer(buffer, color) : meshFromStlBuffer(buffer, color ?? 0xb8d4e8));
     return fitAndCenter(root, targetSize);
   }
 

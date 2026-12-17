@@ -15,7 +15,6 @@ import {
 import { getBridgeRelayOrigin, pageNeedsPublicRelay, parseBridgeHost, rememberBridgeRelay } from "./bridge/contract.js";
 import { PoseStream, applyToolPose } from "./bridge/poseStream.js";
 import { applyCutPlane, clearCutPlane, refreshCutPlaneWorld } from "./bridge/cutPlane.js";
-import { createOriginGizmo } from "./ui/gizmo.js";
 import { Manipulator } from "./xr/manipulator.js";
 
 const statusEl = document.getElementById("status");
@@ -24,6 +23,12 @@ const btnStopSpin = document.getElementById("btn-stop-spin");
 const btnClose = document.getElementById("btn-close");
 const modelSelect = document.getElementById("model-select");
 const fileInput = document.getElementById("file-input");
+const modelUrlForm = document.getElementById("model-url-form");
+const modelUrlInput = document.getElementById("model-url");
+const boneUrlForm = document.getElementById("bone-url-form");
+const boneUrlInput = document.getElementById("bone-url");
+const vesselUrlForm = document.getElementById("vessel-url-form");
+const vesselUrlInput = document.getElementById("vessel-url");
 const btnBone = document.getElementById("btn-bone");
 const btnVessels = document.getElementById("btn-vessels");
 const boneInput = document.getElementById("bone-input");
@@ -324,7 +329,6 @@ function syncViewerChrome() {
       : "Load a model on the left to begin.";
   }
   const showStage = occupied && !exclusive;
-  if (typeof gizmo !== "undefined") gizmo.visible = showStage;
   if (typeof grid !== "undefined") grid.visible = showStage;
 }
 
@@ -404,10 +408,6 @@ const content = new THREE.Group();
 content.name = "content";
 content.position.set(0, 1.2, -0.55);
 scene.add(content);
-
-const gizmo = createOriginGizmo(0.16);
-gizmo.visible = false;
-content.add(gizmo);
 
 function replaceModel(root) {
   if (modelAnchor) {
@@ -659,9 +659,80 @@ function applyExclusiveView() {
   vesselLayer.visible = vesselsOn;
   mainLayer.visible = !boneOn && !vesselsOn;
   const solo = boneOn || vesselsOn;
-  gizmo.visible = !solo;
   grid.visible = !solo;
   syncAnatomyButtons();
+}
+
+function meshNameFromAddress(url) {
+  const path = String(url).split("?")[0].split("#")[0];
+  const name = path.split("/").filter(Boolean).pop() || url;
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+function assertMeshAddress(url) {
+  const path = url.split("?")[0].split("#")[0].toLowerCase();
+  if (!path.endsWith(".stl") && !path.endsWith(".ply")) {
+    throw new Error("Address must end in .stl or .ply");
+  }
+}
+
+async function loadModelAddress(url) {
+  assertMeshAddress(url);
+  const name = meshNameFromAddress(url);
+  setStatus(`Loading ${name}…`);
+  const root = await loadFromUrl(url);
+  root.name = name;
+  swapLayer(mainLayer, root);
+  exclusive = null;
+  applyExclusiveView();
+  setStatus(`Loaded ${name}`);
+}
+
+async function loadBoneAddress(url) {
+  assertMeshAddress(url);
+  const name = meshNameFromAddress(url);
+  setStatus(`Loading bone ${name}…`);
+  const root = await loadFromUrl(url, { color: BONE_COLOR });
+  root.name = name;
+  swapLayer(boneLayer, root);
+  boneReady = true;
+  if (exclusive === "bone") exclusive = null;
+  applyExclusiveView();
+  setStatus(`Bone loaded (${name}) — hidden until you press Show Bone`);
+}
+
+async function loadVesselAddress(url) {
+  assertMeshAddress(url);
+  const name = meshNameFromAddress(url);
+  setStatus(`Loading vessels ${name}…`);
+  const root = await loadFromUrl(url, { color: VESSEL_COLOR });
+  root.name = name;
+  swapLayer(vesselLayer, root);
+  vesselsReady = true;
+  if (exclusive === "vessels") exclusive = null;
+  applyExclusiveView();
+  setStatus(`Vessels loaded (${name}) — hidden until you press Show Vessels`);
+}
+
+function bindAddressForm(form, input, load) {
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const url = input?.value.trim();
+    if (!url) {
+      setStatus("Enter an STL or PLY address");
+      return;
+    }
+    try {
+      await load(url);
+    } catch (err) {
+      console.error(err);
+      setStatus(`Load failed: ${err.message || err}`);
+    }
+  });
 }
 
 fileInput?.addEventListener("change", async () => {
@@ -681,6 +752,10 @@ fileInput?.addEventListener("change", async () => {
     setStatus(`Load failed: ${err.message || err}`);
   }
 });
+
+bindAddressForm(modelUrlForm, modelUrlInput, loadModelAddress);
+bindAddressForm(boneUrlForm, boneUrlInput, loadBoneAddress);
+bindAddressForm(vesselUrlForm, vesselUrlInput, loadVesselAddress);
 
 btnBone?.addEventListener("click", () => {
   if (!boneReady) {
