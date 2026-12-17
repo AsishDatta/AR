@@ -21,7 +21,8 @@ const PINCH_HOLD_MS = 160;
 const PINCH_MOVE_START_M = 0.018;
 
 /**
- * Desktop: 2 fingers = pan; double-click arms rotate, then drag / hold = auto-rotate.
+ * Desktop: drag orbits the camera, wheel zooms it, right-drag pans the view.
+ * The loaded model stays in place.
  * XR: right pinch = pan; left pinch = rotate (move) / hold still = auto-rotate.
  * XR gestures only work within 200 mm of the model.
  */
@@ -77,9 +78,18 @@ export class Manipulator {
     this._worldSize = new THREE.Vector3();
     this._worldCenter = new THREE.Vector3();
 
+    /** Camera orbits this point. Zoom changes the distance; pan slides the point. */
+    this.target = new THREE.Vector3();
+    this.spherical = new THREE.Spherical();
+    this.offset = new THREE.Vector3();
+    this.minDistance = 0.2;
+    this.maxDistance = 12;
+    this.lastPinchDist = 0;
+
     this._onPointerDown = this.onPointerDown.bind(this);
     this._onPointerMove = this.onPointerMove.bind(this);
     this._onPointerUp = this.onPointerUp.bind(this);
+    this._onWheel = this.onWheel.bind(this);
     this._onContextMenu = (e) => e.preventDefault();
 
     domElement.style.touchAction = "none";
@@ -87,7 +97,9 @@ export class Manipulator {
     window.addEventListener("pointermove", this._onPointerMove);
     window.addEventListener("pointerup", this._onPointerUp);
     window.addEventListener("pointercancel", this._onPointerUp);
+    domElement.addEventListener("wheel", this._onWheel, { passive: false });
     domElement.addEventListener("contextmenu", this._onContextMenu);
+    this._frameCamera();
   }
 
   dispose() {
@@ -95,6 +107,7 @@ export class Manipulator {
     window.removeEventListener("pointermove", this._onPointerMove);
     window.removeEventListener("pointerup", this._onPointerUp);
     window.removeEventListener("pointercancel", this._onPointerUp);
+    this.domElement.removeEventListener("wheel", this._onWheel);
     this.domElement.removeEventListener("contextmenu", this._onContextMenu);
     this.fingertipGlow?.dispose();
     this.fingertipGlow = null;
@@ -218,7 +231,69 @@ export class Manipulator {
   }
 
   _idleHint() {
-    return "Idle — right pinch = pan · left pinch = rotate (within 200 mm)";
+    return "Drag to rotate · scroll to zoom · right-drag to pan";
+  }
+
+  /** Aim the camera at the model and remember that orbit. */
+  _frameCamera() {
+    if (!this.modelAnchor || !this.camera) return;
+    this.modelAnchor.updateWorldMatrix(true, false);
+    this.modelAnchor.getWorldPosition(this.target);
+    this.offset.copy(this.camera.position).sub(this.target);
+    if (this.offset.lengthSq() < 1e-8) this.offset.set(0, 0.25, 1.35);
+    this.spherical.setFromVector3(this.offset);
+    this._updateCamera();
+  }
+
+  _updateCamera() {
+    const eps = 0.08;
+    this.spherical.phi = Math.max(eps, Math.min(Math.PI - eps, this.spherical.phi));
+    this.spherical.radius = THREE.MathUtils.clamp(
+      this.spherical.radius,
+      this.minDistance,
+      this.maxDistance,
+    );
+    this.offset.setFromSpherical(this.spherical);
+    this.camera.position.copy(this.target).add(this.offset);
+    this.camera.lookAt(this.target);
+  }
+
+  _orbitCamera(dx, dy) {
+    const speed = 0.005;
+    this.spherical.theta -= dx * speed;
+    this.spherical.phi -= dy * speed;
+    this._updateCamera();
+  }
+
+  _panCamera(dx, dy) {
+    const distance = Math.max(this.spherical.radius, 0.2);
+    const scale = distance * 0.00115;
+    this.camera.updateMatrixWorld();
+    this.tmp.setFromMatrixColumn(this.camera.matrix, 0);
+    this.tmp2.setFromMatrixColumn(this.camera.matrix, 1);
+    this.target.addScaledVector(this.tmp, -dx * scale);
+    this.target.addScaledVector(this.tmp2, dy * scale);
+    this._updateCamera();
+  }
+
+  _zoomCamera(factor) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
+    this.spherical.radius *= factor;
+    this._updateCamera();
+  }
+
+  _pinchDistance() {
+    const pts = [...this.pointers.values()];
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+  }
+
+  onWheel(e) {
+    e.preventDefault();
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16;
+    else if (e.deltaMode === 2) dy *= this.domElement.clientHeight || 100;
+    this._zoomCamera(Math.exp(dy * 0.0012));
   }
 
   _rect() {
@@ -281,38 +356,25 @@ export class Manipulator {
     }
   }
 
-  /** 2+ contacts = pan. 1 contact rotates only after double-click arms it. */
+  /** One finger / left button orbits. Right or middle button pans. Two fingers pinch-zoom and pan. */
   _desiredGesture() {
     const n = this.pointers.size;
-    if (n >= 2) return "pan";
-    if (n === 1 && this.rotateArmed && !this.ignoreRotateOnThisPointer) return "rotate";
-    return null;
+    if (n <= 0) return null;
+    if (n >= 2) return "pinch";
+    const p = this.pointers.values().next().value;
+    if (p?.button === 1 || p?.button === 2) return "pan";
+    return "rotate";
   }
 
   _beginGesture(kind) {
     this.stopAutoRotate();
     this.gesture = kind;
     this.hasWorldAnchor = false;
+    this.hold = null;
     const c = this._centroid();
     this.lastScreenX = c.x;
     this.lastScreenY = c.y;
-
-    if (kind === "pan") {
-      this.hold = null;
-      const world = this._screenToWorldOnModelPlane(c.x, c.y);
-      if (!world) {
-        this.gesture = null;
-        return;
-      }
-      this.grabOffset.copy(this.modelAnchor.position).sub(world);
-      this.onStatus("Panning (2 fingers)");
-      return;
-    }
-
-    // Armed rotate — swipe left/right + up/down.
-    this.rotateMoved = false;
-    this.hold = { startMs: performance.now(), x: c.x, y: c.y };
-    this.onStatus("Rotating — hold still for auto-rotate · release to finish");
+    this.lastPinchDist = kind === "pinch" ? this._pinchDistance() : 0;
   }
 
   _applyGesture() {
@@ -323,22 +385,19 @@ export class Manipulator {
     this.lastScreenX = c.x;
     this.lastScreenY = c.y;
 
-    if (this.gesture === "pan") {
-      const world = this._screenToWorldOnModelPlane(c.x, c.y);
-      if (!world) return;
-      this.modelAnchor.position.copy(world).add(this.grabOffset);
+    if (this.gesture === "rotate") {
+      this._orbitCamera(dx, dy);
       return;
     }
-
-    // Hand wave: horizontal → yaw, vertical → pitch.
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) this.rotateMoved = true;
-    this._applyOrbit(dx * WAVE_ROTATE_PER_PX, dy * WAVE_ROTATE_PER_PX);
-
-    if (this.hold) {
-      const moved = Math.hypot(c.x - this.hold.x, c.y - this.hold.y);
-      if (moved > LONG_PRESS_MOVE_PX) {
-        this.hold = { startMs: performance.now(), x: c.x, y: c.y };
-      }
+    if (this.gesture === "pan") {
+      this._panCamera(dx, dy);
+      return;
+    }
+    if (this.gesture === "pinch") {
+      this._panCamera(dx, dy);
+      const dist = this._pinchDistance();
+      if (this.lastPinchDist > 8 && dist > 8) this._zoomCamera(this.lastPinchDist / dist);
+      this.lastPinchDist = dist;
     }
   }
 
@@ -367,40 +426,32 @@ export class Manipulator {
   }
 
   onPointerDown(e) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.pointerType === "mouse" && e.button > 2) return;
     if (this.suppressUntilRelease) return;
     if (this.autoRotate) this.stopAutoRotate();
 
-    const now = performance.now();
-    this.ignoreRotateOnThisPointer = false;
-    // Double-click / double-tap toggles rotate; the completing click itself does not drag-rotate.
-    if (this.pointers.size === 0 && now - this.lastPointerTapMs <= DOUBLE_TAP_MS) {
-      this._toggleRotate(
-        "Rotate ON — drag to rotate · double-click again to turn off",
-        "Rotate OFF — double-click to turn on",
-      );
-      this.lastPointerTapMs = 0;
-      this.ignoreRotateOnThisPointer = true;
-    }
-
-    this.pointerDownMs = now;
+    this.pointerDownMs = performance.now();
     this.pointerDownX = e.clientX;
     this.pointerDownY = e.clientY;
     this.domElement.setPointerCapture?.(e.pointerId);
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.pointers.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+      button: e.button,
+      type: e.pointerType,
+    });
     e.preventDefault();
     this._syncGestureFromPointers();
   }
 
   onPointerMove(e) {
-    if (this.suppressUntilRelease || (this.autoRotate && this.pointers.has(e.pointerId))) {
-      if (this.pointers.has(e.pointerId)) {
-        this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      }
+    const prev = this.pointers.get(e.pointerId);
+    if (!prev) return;
+    if (this.suppressUntilRelease || this.autoRotate) {
+      this.pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
       return;
     }
-    if (!this.pointers.has(e.pointerId)) return;
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.pointers.set(e.pointerId, { ...prev, x: e.clientX, y: e.clientY });
     this._syncGestureFromPointers();
     this._applyGesture();
   }
@@ -429,13 +480,12 @@ export class Manipulator {
         if (!this.ignoreRotateOnThisPointer) this.lastPointerTapMs = now;
       }
       this.rotateMoved = false;
-      if (!this.autoRotate) this.onStatus(this._idleHint());
     } else if (!this.suppressUntilRelease && !this.autoRotate) {
       this._syncGestureFromPointers();
     }
   }
 
-  // --- WebXR ---
+  // --- WebXR (AR session is commented out in main.js; these handlers are unused) ---
   beginGrab(worldPoint) {
     this.stopAutoRotate();
     this.gesture = "pan";

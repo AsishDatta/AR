@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { VRButton } from "three/addons/webxr/VRButton.js";
-import { XRButton } from "three/addons/webxr/XRButton.js";
+// AR session buttons commented out.
+// import { VRButton } from "three/addons/webxr/VRButton.js";
+// import { XRButton } from "three/addons/webxr/XRButton.js";
 import {
   createDemoMesh,
   loadFromUrl,
@@ -23,6 +24,10 @@ const btnStopSpin = document.getElementById("btn-stop-spin");
 const btnClose = document.getElementById("btn-close");
 const modelSelect = document.getElementById("model-select");
 const fileInput = document.getElementById("file-input");
+const btnBone = document.getElementById("btn-bone");
+const btnVessels = document.getElementById("btn-vessels");
+const boneInput = document.getElementById("bone-input");
+const vesselInput = document.getElementById("vessel-input");
 const bridgeHost = document.getElementById("bridge-host");
 const bridgeToken = document.getElementById("bridge-token");
 const bridgeRelay = document.getElementById("bridge-relay");
@@ -288,8 +293,39 @@ function stopPoseStream() {
 }
 
 function setStatus(msg) {
-  statusEl.textContent = msg;
+  if (statusEl) statusEl.textContent = msg;
+  const hud = document.getElementById("hud-status");
+  if (hud) hud.textContent = msg;
   if (btnStopSpin) btnStopSpin.hidden = !(manipulator && manipulator.autoRotate);
+  syncViewerChrome();
+}
+
+function syncViewerChrome() {
+  if (typeof mainLayer === "undefined") return;
+  const hasMain = mainLayer.children.length > 0;
+  const occupied = hasMain || boneReady || vesselsReady;
+  const modelEl = document.getElementById("sum-model");
+  const boneEl = document.getElementById("sum-bone");
+  const vesselEl = document.getElementById("sum-vessels");
+  const readyEl = document.getElementById("sum-ready");
+  const empty = document.getElementById("viewport-empty");
+  const chip = document.getElementById("case-chip");
+  if (modelEl) modelEl.textContent = hasMain ? mainLayer.children[0].name || "Loaded" : "—";
+  if (boneEl) boneEl.textContent = !boneReady ? "—" : exclusive === "bone" ? "Visible" : "Loaded";
+  if (vesselEl) vesselEl.textContent = !vesselsReady ? "—" : exclusive === "vessels" ? "Visible" : "Loaded";
+  if (empty) empty.hidden = occupied;
+  if (chip) {
+    chip.textContent = occupied ? "Model loaded" : "No model loaded";
+    chip.classList.toggle("is-live", occupied);
+  }
+  if (readyEl) {
+    readyEl.textContent = occupied
+      ? "Viewer ready. Drag to orbit the view."
+      : "Load a model on the left to begin.";
+  }
+  const showStage = occupied && !exclusive;
+  if (typeof gizmo !== "undefined") gizmo.visible = showStage;
+  if (typeof grid !== "undefined") grid.visible = showStage;
 }
 
 function clearLevelSelect() {
@@ -328,7 +364,8 @@ function syncLevelSelect(root) {
 
 // --- Scene ---
 const scene = new THREE.Scene();
-scene.background = null; // passthrough-friendly when AR is available
+// scene.background = null; // AR passthrough commented out
+scene.background = new THREE.Color(0x000000);
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 50);
 camera.position.set(0, 1.4, 0.8);
@@ -340,8 +377,8 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: "high-performance",
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.xr.enabled = true;
+renderer.setSize(canvasHost.clientWidth || window.innerWidth, canvasHost.clientHeight || window.innerHeight);
+// renderer.xr.enabled = true; // AR session commented out
 renderer.localClippingEnabled = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -360,6 +397,7 @@ scene.add(room);
 // Floor grid only for desktop preview (hidden in AR when possible)
 const grid = new THREE.GridHelper(4, 20, 0x3a5068, 0x1c2a38);
 grid.position.y = 0;
+grid.visible = false;
 room.add(grid);
 
 const content = new THREE.Group();
@@ -368,6 +406,7 @@ content.position.set(0, 1.2, -0.55);
 scene.add(content);
 
 const gizmo = createOriginGizmo(0.16);
+gizmo.visible = false;
 content.add(gizmo);
 
 function replaceModel(root) {
@@ -388,10 +427,27 @@ function replaceModel(root) {
   content.add(modelAnchor);
   if (manipulator) manipulator.setModelAnchor(modelAnchor);
   syncLevelSelect(root);
-  setStatus("Model loaded — Enter AR on device, or drag on desktop");
+  setStatus("Model loaded");
 }
 
-replaceModel(createDemoMesh());
+const mainLayer = new THREE.Group();
+mainLayer.name = "mainLayer";
+const boneLayer = new THREE.Group();
+boneLayer.name = "boneLayer";
+boneLayer.visible = false;
+const vesselLayer = new THREE.Group();
+vesselLayer.name = "vesselLayer";
+vesselLayer.visible = false;
+
+modelAnchor = new THREE.Group();
+modelAnchor.name = "modelAnchor";
+modelAnchor.add(mainLayer, boneLayer, vesselLayer);
+content.add(modelAnchor);
+
+/** null = the loaded STL/PLY, "bone" = bone only, "vessels" = vessels only */
+let exclusive = null;
+let boneReady = false;
+let vesselsReady = false;
 
 const CUT_NUDGE_MM = 5;
 
@@ -428,6 +484,7 @@ manipulator = new Manipulator({
   scene,
 });
 
+/* AR session commented out.
 async function supportsMode(mode) {
   if (!navigator.xr) return false;
   try {
@@ -521,55 +578,177 @@ async function enterXR() {
     setStatus(`XR start failed: ${err.message || err}`);
   }
 }
+*/
 
-btnAr.addEventListener("click", enterXR);
-btnStopSpin?.addEventListener("click", () => {
-  manipulator?.stopAutoRotate();
-  setStatus("Idle — right pinch = pan · left pinch = rotate (within 200 mm)");
-});
-btnClose.addEventListener("click", async () => {
-  manipulator?.stopAutoRotate();
-  if (xrSession) {
-    try {
-      await xrSession.end();
-    } catch {
-      /* ignore */
+// AR buttons commented out.
+// btnAr.addEventListener("click", enterXR);
+// btnStopSpin?.addEventListener("click", () => {
+//   manipulator?.stopAutoRotate();
+//   setStatus("Idle — right pinch = pan · left pinch = rotate (within 200 mm)");
+// });
+// btnClose.addEventListener("click", async () => {
+//   manipulator?.stopAutoRotate();
+//   if (xrSession) {
+//     try {
+//       await xrSession.end();
+//     } catch {
+//       /* ignore */
+//     }
+//   }
+//   setStatus("Closed");
+// });
+
+// Demo model menu commented out with the rest of the old HUD.
+// modelSelect.addEventListener("change", async () => {
+//   const val = modelSelect.value;
+//   try {
+//     setStatus("Loading…");
+//     if (val.startsWith("builtin:")) {
+//       replaceModel(createDemoMesh());
+//       return;
+//     }
+//     const root = await loadFromUrl(`/${val}`);
+//     replaceModel(root);
+//   } catch (err) {
+//     console.error(err);
+//     setStatus(`Load failed: ${err.message || err}`);
+//   }
+// });
+
+const BONE_COLOR = 0xf0e6d2;
+const VESSEL_COLOR = 0xd7263d;
+
+function disposeObject(obj) {
+  obj.traverse((child) => {
+    if (child.geometry) child.geometry.dispose?.();
+    if (child.material) {
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      mats.forEach((mat) => mat.dispose?.());
     }
-  }
-  setStatus("Closed");
-});
+  });
+}
 
-modelSelect.addEventListener("change", async () => {
-  const val = modelSelect.value;
-  try {
-    setStatus("Loading…");
-    if (val.startsWith("builtin:")) {
-      replaceModel(createDemoMesh());
-      return;
-    }
-    const root = await loadFromUrl(`/${val}`);
-    replaceModel(root);
-  } catch (err) {
-    console.error(err);
-    setStatus(`Load failed: ${err.message || err}`);
+function swapLayer(layer, root) {
+  while (layer.children.length) {
+    const child = layer.children[0];
+    layer.remove(child);
+    disposeObject(child);
   }
-});
+  layer.add(root);
+}
 
-fileInput.addEventListener("change", async () => {
+function syncAnatomyButtons() {
+  if (btnBone) {
+    btnBone.textContent = !boneReady ? "Load Bone" : exclusive === "bone" ? "Hide Bone" : "Show Bone";
+    btnBone.classList.toggle("active", exclusive === "bone");
+  }
+  if (btnVessels) {
+    btnVessels.textContent = !vesselsReady
+      ? "Load Vessels"
+      : exclusive === "vessels"
+        ? "Hide Vessels"
+        : "Show Vessels";
+    btnVessels.classList.toggle("active", exclusive === "vessels");
+  }
+}
+
+function applyExclusiveView() {
+  const boneOn = exclusive === "bone";
+  const vesselsOn = exclusive === "vessels";
+  boneLayer.visible = boneOn;
+  vesselLayer.visible = vesselsOn;
+  mainLayer.visible = !boneOn && !vesselsOn;
+  const solo = boneOn || vesselsOn;
+  gizmo.visible = !solo;
+  grid.visible = !solo;
+  syncAnatomyButtons();
+}
+
+fileInput?.addEventListener("change", async () => {
   const file = fileInput.files?.[0];
+  fileInput.value = "";
   if (!file) return;
   try {
     setStatus(`Loading ${file.name}…`);
     const root = await loadFromFile(file);
-    replaceModel(root);
+    root.name = file.name;
+    swapLayer(mainLayer, root);
+    exclusive = null;
+    applyExclusiveView();
+    setStatus(`Loaded ${file.name}`);
   } catch (err) {
     console.error(err);
     setStatus(`Load failed: ${err.message || err}`);
-  } finally {
-    fileInput.value = "";
   }
 });
 
+btnBone?.addEventListener("click", () => {
+  if (!boneReady) {
+    boneInput?.click();
+    return;
+  }
+  exclusive = exclusive === "bone" ? null : "bone";
+  applyExclusiveView();
+  setStatus(exclusive === "bone" ? "Showing bone only" : "Bone hidden");
+});
+
+btnVessels?.addEventListener("click", () => {
+  if (!vesselsReady) {
+    vesselInput?.click();
+    return;
+  }
+  exclusive = exclusive === "vessels" ? null : "vessels";
+  applyExclusiveView();
+  setStatus(exclusive === "vessels" ? "Showing vessels only" : "Vessels hidden");
+});
+
+boneInput?.addEventListener("change", async () => {
+  const file = boneInput.files?.[0];
+  boneInput.value = "";
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".stl")) {
+    setStatus("Bone must be an STL file");
+    return;
+  }
+  try {
+    setStatus(`Loading bone ${file.name}…`);
+    const root = await loadFromFile(file, { color: BONE_COLOR });
+    root.name = file.name;
+    swapLayer(boneLayer, root);
+    boneReady = true;
+    if (exclusive === "bone") exclusive = null;
+    applyExclusiveView();
+    setStatus(`Bone loaded (${file.name}) — hidden until you press Show Bone`);
+  } catch (err) {
+    console.error(err);
+    setStatus(`Bone load failed: ${err.message || err}`);
+  }
+});
+
+vesselInput?.addEventListener("change", async () => {
+  const file = vesselInput.files?.[0];
+  vesselInput.value = "";
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".stl")) {
+    setStatus("Vessels must be an STL file");
+    return;
+  }
+  try {
+    setStatus(`Loading vessels ${file.name}…`);
+    const root = await loadFromFile(file, { color: VESSEL_COLOR });
+    root.name = file.name;
+    swapLayer(vesselLayer, root);
+    vesselsReady = true;
+    if (exclusive === "vessels") exclusive = null;
+    applyExclusiveView();
+    setStatus(`Vessels loaded (${file.name}) — hidden until you press Show Vessels`);
+  } catch (err) {
+    console.error(err);
+    setStatus(`Vessels load failed: ${err.message || err}`);
+  }
+});
+
+/* Bridge, vertebra level, and cut plane commented out with AR.
 btnBridge.addEventListener("click", async () => {
   const hostText = bridgeHost.value.trim();
   const token = bridgeToken.value.trim();
@@ -646,55 +825,137 @@ btnCutReset?.addEventListener("click", () => {
     version: 1,
   });
 });
+*/
 
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function fitCanvas() {
+  const w = canvasHost.clientWidth || window.innerWidth;
+  const h = canvasHost.clientHeight || window.innerHeight;
+  if (!w || !h) return;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = "100%";
+  renderer.domElement.style.height = "100%";
+}
+fitCanvas();
+window.addEventListener("resize", fitCanvas);
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(fitCanvas).observe(canvasHost);
 
-// Soft placement: keep content in front of viewer when session starts
+/* AR session placement commented out.
 renderer.xr.addEventListener("sessionstart", () => {
   const xrCam = renderer.xr.getCamera(camera);
-  // Offset model ~0.55m in front of initial view
   content.position.set(0, 0, -0.55);
   void xrCam;
 });
+*/
 
-renderer.setAnimationLoop((time, frame) => {
+renderer.setAnimationLoop((time) => {
   const now = typeof time === "number" ? time : performance.now();
   const dt = Math.min(50, Math.max(0, now - lastFrameTime));
   lastFrameTime = now;
   manipulator?.update(dt);
-
-  if (frame && renderer.xr.isPresenting) {
-    const session = renderer.xr.getSession();
-    const refSpace = renderer.xr.getReferenceSpace();
-    if (session && refSpace) {
-      manipulator.updateXR(frame, refSpace, session);
-    }
-  } else {
-    manipulator?.fingertipGlow?.hideAll();
-  }
-  // Keep solid cut caps aligned while the user orbits / pans the hologram.
-  if (bridgeModelRoot?.userData?.bridge?.cutEnabled) {
-    refreshCutPlaneWorld(bridgeModelRoot);
-  }
-  if (btnStopSpin) btnStopSpin.hidden = !(manipulator && manipulator.autoRotate);
+  // AR hand tracking commented out.
+  manipulator?.fingertipGlow?.hideAll();
   renderer.render(scene, camera);
 });
 
-// Expose helpers for debugging on device
-window.holoView = { scene, camera, renderer, replaceModel };
+window.holoView = {
+  scene,
+  camera,
+  renderer,
+  loadModelFile: async (file) => {
+    const root = await loadFromFile(file);
+    root.name = file.name;
+    swapLayer(mainLayer, root);
+    exclusive = null;
+    applyExclusiveView();
+    return root;
+  },
+  loadBoneFile: async (file) => {
+    const root = await loadFromFile(file, { color: BONE_COLOR });
+    root.name = file.name;
+    swapLayer(boneLayer, root);
+    boneReady = true;
+    if (exclusive === "bone") exclusive = null;
+    applyExclusiveView();
+    return root;
+  },
+  loadVesselFile: async (file) => {
+    const root = await loadFromFile(file, { color: VESSEL_COLOR });
+    root.name = file.name;
+    swapLayer(vesselLayer, root);
+    vesselsReady = true;
+    if (exclusive === "vessels") exclusive = null;
+    applyExclusiveView();
+    return root;
+  },
+  showBone() {
+    if (!boneReady) return false;
+    exclusive = "bone";
+    applyExclusiveView();
+    return true;
+  },
+  showVessels() {
+    if (!vesselsReady) return false;
+    exclusive = "vessels";
+    applyExclusiveView();
+    return true;
+  },
+  hideAnatomy() {
+    exclusive = null;
+    applyExclusiveView();
+  },
+};
 
-supportsAR().then((ok) => {
-  setStatus(
-    ok
-      ? "WebXR AR ready — open this HTTPS URL on XREAL browser, tap Enter AR"
-      : "WebXR AR not detected — desktop preview works; use Chrome/Edge on headset for AR",
-  );
+setStatus("Drag to rotate · scroll to zoom · right-drag to pan.");
+
+function dismissSplash() {
+  const splash = document.getElementById("splash");
+  if (!splash || splash.classList.contains("is-leaving")) return;
+  splash.classList.add("is-leaving");
+  const remove = () => splash.remove();
+  splash.addEventListener("transitionend", remove, { once: true });
+  setTimeout(remove, 700);
+  requestAnimationFrame(fitCanvas);
+}
+
+function playOpening() {
+  const bar = document.getElementById("splash-bar");
+  const label = document.getElementById("splash-status");
+  const openBtn = document.getElementById("splash-open");
+  if (openBtn) openBtn.textContent = "Opening…";
+  const cues = [
+    [0.15, "Loading modules and opening PLANATOMY…"],
+    [0.48, "Preparing the PLANATOMY spatial viewer…"],
+    [0.82, "Opening PLANATOMY…"],
+  ];
+  const duration = 2400;
+  const start = performance.now();
+  const frame = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - (1 - t) ** 3;
+    if (bar) bar.style.width = `${8 + eased * 92}%`;
+    const cue = [...cues].reverse().find(([at]) => t >= at);
+    if (cue && label) label.textContent = cue[1];
+    if (t < 1) requestAnimationFrame(frame);
+    else setTimeout(dismissSplash, 260);
+  };
+  requestAnimationFrame(frame);
+}
+
+playOpening();
+document.getElementById("splash-enter")?.addEventListener("click", dismissSplash);
+document.getElementById("splash-dismiss")?.addEventListener("click", dismissSplash);
+document.getElementById("btn-patient-more")?.addEventListener("click", () => {
+  const more = document.getElementById("patient-more");
+  const btn = document.getElementById("btn-patient-more");
+  if (!more || !btn) return;
+  const open = more.hidden;
+  more.hidden = !open;
+  btn.textContent = open ? "View less" : "View more";
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
 });
-
-// Keep Three's XRButton available for browsers that prefer the stock UI.
-void XRButton;
-void VRButton;
+window.addEventListener("keydown", (event) => {
+  if (!document.getElementById("splash")) return;
+  if (event.key === "Escape" || event.key === "Enter") dismissSplash();
+});

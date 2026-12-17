@@ -3,51 +3,175 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-    <title>HoloView WebXR</title>
+    <title>PLANATOMY</title>
+    <link rel="icon" href="/planatomy_icon.png" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <div id="app">
-      <div id="hud">
-        <div class="banner">SECONDARY DISPLAY · NOT FOR NAVIGATION</div>
-        <div class="row">
-          <button type="button" id="btn-ar" class="primary">Enter AR</button>
-          <button type="button" id="btn-stop-spin" class="mode" hidden>Stop spin</button>
-          <button type="button" id="btn-close" class="danger">Close</button>
-        </div>
-        <p class="hint">right pinch = pan · left pinch = rotate · within 200 mm of model</p>
-        <div class="row compact">
-          <select id="model-select">
-            <option value="builtin:torusknot">Torus knot (demo)</option>
-            <option value="models/duck.glb">Duck (from Living app)</option>
-            <option value="models/helmet.glb">Helmet (from Living app)</option>
-          </select>
-          <label class="file">
-            Open STL / GLB
-            <input id="file-input" type="file" accept=".stl,.glb,.gltf,model/stl,model/gltf-binary" />
-          </label>
-        </div>
-        <div class="row compact bridge" id="relay-row" hidden>
-          <input id="bridge-relay" type="text" placeholder="Relay URL from the bridge PC" value="https://vsnet-protected-normal-linking.trycloudflare.com" autocomplete="off" />
-        </div>
-        <div class="row compact bridge">
-          <input id="bridge-host" type="text" placeholder="Bridge host e.g. 192.168.1.10:8765" value="192.168.1.14:8765" />
-          <input id="bridge-token" type="password" placeholder="Token" value="total001" />
-          <button type="button" id="btn-bridge">Load bridge</button>
-        </div>
-        <div class="row compact" id="level-row" hidden>
-          <label class="level-label" for="level-select">Vertebra</label>
-          <select id="level-select" aria-label="Select vertebra level"></select>
-        </div>
-        <div class="row compact cut" id="cut-row" hidden>
-          <button type="button" id="btn-cut-toggle" class="mode">Cut: OFF</button>
-          <button type="button" id="btn-cut-minus" class="mode" title="Nudge −5 mm">Cut −</button>
-          <button type="button" id="btn-cut-plus" class="mode" title="Nudge +5 mm">Cut +</button>
-          <button type="button" id="btn-cut-reset" class="mode" title="Reset to scene center">Cut reset</button>
-        </div>
-        <p id="status" class="status">right pinch = pan · left pinch = rotate (within 200 mm). On XREAL: Enter AR.</p>
+    <div id="splash" role="dialog" aria-label="Opening PLANATOMY">
+      <div class="splash-accent"></div>
+      <div class="splash-top">
+        <span>PLANATOMY · v1.0</span>
+        <button type="button" id="splash-dismiss" class="splash-x" aria-label="Skip opening">✕</button>
       </div>
-      <div id="canvas-host"></div>
+      <div class="splash-center">
+        <img class="splash-logo" src="/planatomy_logo.png" alt="PLANATOMY" />
+        <h1 class="wordmark"><span class="plan">PLAN</span><span class="atomy">ATOMY</span></h1>
+        <span class="ver-pill">v1.0</span>
+        <p class="tagline">Preoperative surgical planning &amp; anatomical mapping</p>
+        <div class="splash-rule"></div>
+        <p class="splash-desc">
+          Patient-specific 3D spine · vertebra visualization &amp; anatomical mapping ·
+          surgical measurement &amp; Cobb angle analysis · Pedicle screw planning ·
+          Surgical strategy &amp; screw planning · Clinical PDF report generation
+        </p>
+        <p class="splash-module">PLANATOMY · WebXR spatial viewer</p>
+        <button type="button" id="splash-open" class="splash-opening" disabled>Opening…</button>
+        <button type="button" id="splash-enter" class="splash-enter">Open PLANATOMY Viewer</button>
+        <div class="splash-track" aria-hidden="true"><div id="splash-bar"></div></div>
+        <p id="splash-status">Loading modules and opening PLANATOMY…</p>
+      </div>
+      <footer class="splash-foot">
+        <span>Engine: SpineAlign 3D v1.0</span>
+        <span>For research &amp; surgical planning</span>
+      </footer>
+    </div>
+
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <img src="/planatomy_icon.png" alt="" class="brand-icon" />
+          <div class="brand-lockup">
+            <span class="brand-name">PLANATOMY</span>
+            <span class="brand-ver">v1.0</span>
+          </div>
+          <span id="case-chip" class="case-chip">No model loaded</span>
+        </div>
+        <div class="top-meta">
+          <span class="next-chip">NEXT: <strong>PLANATOMY</strong></span>
+          <span id="hud-status" class="hud-status">Viewer ready</span>
+        </div>
+      </header>
+
+      <div class="subbar">
+        <span class="subbar-title">PLANATOMY · Spatial viewer</span>
+        <span class="subbar-path">PLANATOMY · WEBXR</span>
+      </div>
+
+      <div class="workspace">
+        <aside class="rail rail-left">
+          <div class="rail-spine">PLANATOMY</div>
+          <div class="rail-body">
+            <h2>Spatial Viewer</h2>
+            <section class="card">
+              <header><span class="idx">1</span> Model</header>
+              <p class="card-hint">STL or PLY mesh for the 3D view.</p>
+              <label class="file primary">
+                Load STL / PLY
+                <input id="file-input" type="file" accept=".stl,.ply,model/stl" />
+              </label>
+            </section>
+            <section class="card">
+              <header><span class="idx">2</span> Anatomy layers</header>
+              <p class="card-hint">Bone and vessels stay hidden until you show them.</p>
+              <div class="card-actions">
+                <button type="button" id="btn-bone" class="mode">Load Bone</button>
+                <button type="button" id="btn-vessels" class="mode">Load Vessels</button>
+              </div>
+            </section>
+            <section class="card">
+              <header><span class="idx">3</span> Orbit</header>
+              <p class="card-hint">Drag to rotate · scroll to zoom · right-drag to pan.</p>
+            </section>
+            <p class="suite-note">Part of the PLANATOMY preoperative planning suite.</p>
+          </div>
+        </aside>
+
+        <main id="canvas-host">
+          <div id="viewport-empty">
+            <p class="empty-kicker">PLANATOMY</p>
+            <p>Load an STL or PLY<br />to display here</p>
+          </div>
+        </main>
+
+        <aside class="rail rail-right">
+          <section class="summary patient-card">
+            <h3>Patient information</h3>
+            <dl>
+              <div><dt>Name</dt><dd>Shivay Mathur</dd></div>
+              <div><dt>ID</dt><dd>GN0001145649</dd></div>
+              <div><dt>Birth Date</dt><dd>2017-09-01</dd></div>
+              <div><dt>Sex</dt><dd>M</dd></div>
+              <div><dt>Age</dt><dd>009Y</dd></div>
+            </dl>
+            <div id="patient-more" class="patient-more" hidden>
+              <dl>
+                <div><dt>Weight</dt><dd>Not Available</dd></div>
+              </dl>
+              <h3>Study information</h3>
+              <dl>
+                <div><dt>Modality</dt><dd>CT</dd></div>
+                <div><dt>Study Date</dt><dd>2026-11-24</dd></div>
+                <div><dt>Study Time</dt><dd>16:42:17</dd></div>
+                <div><dt>Accession Number</dt><dd>GNIMGI/27046247</dd></div>
+                <div><dt>Study Description</dt><dd>CT ANGIOGRAM - NECK VESSELS</dd></div>
+                <div><dt>Series Description</dt><dd>Angio 2nd Run Thin</dd></div>
+                <div><dt>Protocol Name</dt><dd>Brain+Carotid Angio</dd></div>
+                <div><dt>Body Part Examined</dt><dd>HEAD</dd></div>
+                <div><dt>Patient Position</dt><dd>HFS</dd></div>
+                <div><dt>Institution</dt><dd>ARTEMIS HOSPITAL</dd></div>
+                <div><dt>Institution Addr</dt><dd>GURGAON</dd></div>
+                <div><dt>Referring Physician</dt><dd>Not Available</dd></div>
+              </dl>
+              <h3>Scanner information</h3>
+              <dl>
+                <div><dt>Manufacturer</dt><dd>Philips</dd></div>
+                <div><dt>Model</dt><dd>Incisive CT</dd></div>
+                <div><dt>Software Version</dt><dd>CHESS5_0</dd></div>
+                <div><dt>Magnetic Field</dt><dd>Not Available Tesla</dd></div>
+              </dl>
+              <h3>Acquisition &amp; geometry</h3>
+              <dl>
+                <div><dt>KVP</dt><dd>100</dd></div>
+                <div><dt>Tube Current</dt><dd>174 mA</dd></div>
+                <div><dt>Exposure</dt><dd>68 mAs</dd></div>
+                <div><dt>Repetition Time</dt><dd>Not Available ms</dd></div>
+                <div><dt>Echo Time</dt><dd>Not Available ms</dd></div>
+                <div><dt>Inversion Time</dt><dd>Not Available ms</dd></div>
+                <div><dt>Flip Angle</dt><dd>Not Available deg</dd></div>
+                <div><dt>Slice Thickness</dt><dd>1 mm</dd></div>
+                <div><dt>Spacing B/w Slices</dt><dd>0.5 mm</dd></div>
+                <div><dt>Pixel Spacing</dt><dd>[0.390625, 0.390625]</dd></div>
+              </dl>
+              <h3>DICOM identifiers</h3>
+              <dl>
+                <div><dt>Study Instance UID</dt><dd>1.2.840.113619.2.182.101241209158200.1795518066.849557</dd></div>
+                <div><dt>Series Instance UID</dt><dd>1.3.46.670589.61.128.1.20261124164755722000600010163544010</dd></div>
+                <div><dt>Study ID</dt><dd>GNIMGI/27046247</dd></div>
+                <div><dt>Series Number</dt><dd>601</dd></div>
+              </dl>
+            </div>
+            <button type="button" id="btn-patient-more" class="view-more" aria-expanded="false">View more</button>
+          </section>
+          <section class="summary">
+            <h3>Notes</h3>
+            <p class="notes">Desktop planning — classification, screws, and reports — stays in PLANATOMY. This window is the spatial viewer.</p>
+          </section>
+          <section class="summary readiness">
+            <h3>Readiness</h3>
+            <p id="sum-ready">Load a model on the left to begin.</p>
+          </section>
+        </aside>
+      </div>
+
+      <footer class="statusbar">
+        <span>Engine: SpineAlign 3D v1.0</span>
+        <span id="status" class="status">Drag to rotate · scroll to zoom · right-drag to pan.</span>
+        <span>For research &amp; surgical planning</span>
+      </footer>
+
+      <input id="bone-input" type="file" accept=".stl,model/stl" hidden />
+      <input id="vessel-input" type="file" accept=".stl,model/stl" hidden />
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

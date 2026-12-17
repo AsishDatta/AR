@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import {
   anatomyCenterMm,
@@ -19,17 +20,23 @@ export const FOCUS_OFFSET_X_M = 0.42;
 
 const gltfLoader = new GLTFLoader();
 const stlLoader = new STLLoader();
+const plyLoader = new PLYLoader();
 
 function fitAndCenter(root, targetSize = 0.35) {
+  root.position.set(0, 0, 0);
+  root.scale.set(1, 1, 1);
+  root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
   box.getSize(size);
   box.getCenter(center);
-  root.position.sub(center);
   const maxDim = Math.max(size.x, size.y, size.z) || 1;
   const scale = targetSize / maxDim;
+  // Scale first, then cancel the center in parent space. Offsetting by the
+  // unscaled center leaves large STL/PLY files outside the camera.
   root.scale.setScalar(scale);
+  root.position.copy(center).multiplyScalar(-scale);
   root.updateMatrixWorld(true);
   return root;
 }
@@ -71,6 +78,22 @@ function meshFromStlBuffer(buffer, color = 0xb8d4e8, opacity = 1) {
       transparent: opacity < 0.999,
       opacity,
       depthWrite: opacity >= 0.999,
+    }),
+  );
+}
+
+function meshFromPlyBuffer(buffer, color) {
+  const geometry = plyLoader.parse(buffer);
+  if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+  const hasColors = color == null && geometry.getAttribute("color") != null;
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({
+      color: hasColors ? 0xffffff : (color ?? 0xb8d4e8),
+      vertexColors: hasColors,
+      metalness: 0.08,
+      roughness: 0.48,
+      side: THREE.DoubleSide,
     }),
   );
 }
@@ -285,14 +308,14 @@ export function createDemoMesh() {
 
 export async function loadFromUrl(url, { targetSize = 0.35 } = {}) {
   const lower = url.split("?")[0].toLowerCase();
-  if (lower.endsWith(".stl")) {
+  if (lower.endsWith(".stl") || lower.endsWith(".ply")) {
     const buffer = await fetch(url).then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.arrayBuffer();
     });
     const root = new THREE.Group();
     root.name = "modelRoot";
-    root.add(meshFromStlBuffer(buffer));
+    root.add(lower.endsWith(".ply") ? meshFromPlyBuffer(buffer) : meshFromStlBuffer(buffer));
     return fitAndCenter(root, targetSize);
   }
 
@@ -304,14 +327,21 @@ export async function loadFromUrl(url, { targetSize = 0.35 } = {}) {
   return fitAndCenter(root, targetSize);
 }
 
-export async function loadFromFile(file, { targetSize = 0.35 } = {}) {
+export async function loadFromFile(file, { targetSize = 0.35, color } = {}) {
   const name = file.name.toLowerCase();
   const buffer = await file.arrayBuffer();
 
   if (name.endsWith(".stl")) {
     const root = new THREE.Group();
     root.name = "modelRoot";
-    root.add(meshFromStlBuffer(buffer));
+    root.add(meshFromStlBuffer(buffer, color ?? 0xb8d4e8));
+    return fitAndCenter(root, targetSize);
+  }
+
+  if (name.endsWith(".ply")) {
+    const root = new THREE.Group();
+    root.name = "modelRoot";
+    root.add(meshFromPlyBuffer(buffer, color));
     return fitAndCenter(root, targetSize);
   }
 
@@ -380,7 +410,7 @@ async function bridgeFetch(host, port, token, path) {
     if (relay) {
       throw new Error(`Cannot reach the relay at ${relay}. Keep the tunnel running on the bridge PC.`);
     }
-    throw new Error(`Cannot reach the HoloView server (${err.message || err}). Restart npm run dev and reload this page.`);
+    throw new Error(`Cannot reach the PLANATOMY server (${err.message || err}). Restart npm run dev and reload this page.`);
   }
   if (res.status === 401 || res.status === 403) throw new Error("Wrong pairing token.");
   if (!res.ok) {
