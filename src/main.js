@@ -925,36 +925,22 @@ window.addEventListener("resize", fitCanvas);
 if (typeof ResizeObserver !== "undefined") new ResizeObserver(fitCanvas).observe(canvasHost);
 
 const btnFullscreen = document.getElementById("btn-fullscreen");
-function fullscreenElement() {
-  return document.fullscreenElement || document.webkitFullscreenElement || null;
+function pageFillOn() {
+  return document.body.classList.contains("view-fill");
 }
-function syncFullscreenButton() {
-  if (!btnFullscreen) return;
-  const on = fullscreenElement() === canvasHost;
-  btnFullscreen.textContent = on ? "Exit" : "Full screen";
-  btnFullscreen.setAttribute("aria-pressed", on ? "true" : "false");
-}
-btnFullscreen?.addEventListener("click", async () => {
-  try {
-    if (fullscreenElement() === canvasHost) {
-      if (document.exitFullscreen) await document.exitFullscreen();
-      else document.webkitExitFullscreen?.();
-    } else if (canvasHost.requestFullscreen) {
-      await canvasHost.requestFullscreen();
-    } else {
-      canvasHost.webkitRequestFullscreen?.();
-    }
-  } catch (err) {
-    setStatus(`Full screen unavailable: ${err.message || err}`);
+function setPageFill(on) {
+  document.body.classList.toggle("view-fill", on);
+  if (btnFullscreen) {
+    btnFullscreen.textContent = on ? "Exit" : "Full screen";
+    btnFullscreen.setAttribute("aria-pressed", on ? "true" : "false");
   }
-});
-document.addEventListener("fullscreenchange", () => {
-  syncFullscreenButton();
   requestAnimationFrame(fitCanvas);
-});
-document.addEventListener("webkitfullscreenchange", () => {
-  syncFullscreenButton();
-  requestAnimationFrame(fitCanvas);
+}
+btnFullscreen?.addEventListener("click", () => setPageFill(!pageFillOn()));
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && pageFillOn() && !document.getElementById("splash")) {
+    setPageFill(false);
+  }
 });
 
 /* AR session placement commented out.

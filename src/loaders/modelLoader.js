@@ -65,13 +65,15 @@ function applyDefaultMaterial(object) {
   return object;
 }
 
-function meshFromStlBuffer(buffer, color = 0xb8d4e8, opacity = 1) {
+function meshFromStlBuffer(buffer, color, opacity = 1) {
   const geometry = stlLoader.parse(buffer);
   geometry.computeVertexNormals();
+  const useFacetColors = color == null && applyStlFacetColors(geometry, buffer);
   return new THREE.Mesh(
     geometry,
     new THREE.MeshStandardMaterial({
-      color,
+      color: useFacetColors ? 0xffffff : (color ?? 0xb8d4e8),
+      vertexColors: useFacetColors,
       metalness: 0.08,
       roughness: 0.48,
       side: THREE.DoubleSide,
@@ -80,6 +82,55 @@ function meshFromStlBuffer(buffer, color = 0xb8d4e8, opacity = 1) {
       depthWrite: opacity >= 0.999,
     }),
   );
+}
+
+/**
+ * Binary STL facet colours (VisCAM when bit 15 is set, Magics otherwise).
+ * Three's STLLoader only reads these when the header contains "COLOR=".
+ */
+function applyStlFacetColors(geometry, buffer) {
+  if (geometry.hasColors && geometry.getAttribute("color")) return true;
+  const arrayBuffer = buffer instanceof ArrayBuffer
+    ? buffer
+    : buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+  if (arrayBuffer.byteLength < 84) return false;
+  const reader = new DataView(arrayBuffer);
+  const faces = reader.getUint32(80, true);
+  if (!faces || 84 + faces * 50 !== arrayBuffer.byteLength) return false;
+
+  const sampleCount = Math.min(faces, 2000);
+  const step = Math.max(1, Math.floor(faces / sampleCount));
+  let sampled = 0;
+  let nonzero = 0;
+  let bit15 = 0;
+  for (let face = 0; face < faces; face += step) {
+    sampled += 1;
+    const packed = reader.getUint16(84 + face * 50 + 48, true);
+    if (!packed) continue;
+    nonzero += 1;
+    if (packed & 0x8000) bit15 += 1;
+  }
+  if (nonzero < sampled * 0.5) return false;
+
+  const viscam = bit15 > nonzero * 0.5;
+  const colors = new Float32Array(faces * 9);
+  const color = new THREE.Color();
+  for (let face = 0; face < faces; face += 1) {
+    const packed = reader.getUint16(84 + face * 50 + 48, true);
+    const r = viscam ? ((packed >> 10) & 31) / 31 : (packed & 31) / 31;
+    const g = ((packed >> 5) & 31) / 31;
+    const b = viscam ? (packed & 31) / 31 : ((packed >> 10) & 31) / 31;
+    color.setRGB(r, g, b, THREE.SRGBColorSpace);
+    const base = face * 9;
+    for (let vertex = 0; vertex < 3; vertex += 1) {
+      colors[base + vertex * 3] = color.r;
+      colors[base + vertex * 3 + 1] = color.g;
+      colors[base + vertex * 3 + 2] = color.b;
+    }
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.hasColors = true;
+  return true;
 }
 
 function meshFromPlyBuffer(buffer, color) {
@@ -320,7 +371,7 @@ export async function loadFromUrl(url, { targetSize = 0.35, color } = {}) {
     }
     const root = new THREE.Group();
     root.name = "modelRoot";
-    root.add(lower.endsWith(".ply") ? meshFromPlyBuffer(buffer, color) : meshFromStlBuffer(buffer, color ?? 0xb8d4e8));
+    root.add(lower.endsWith(".ply") ? meshFromPlyBuffer(buffer, color) : meshFromStlBuffer(buffer, color));
     return fitAndCenter(root, targetSize);
   }
 
@@ -339,7 +390,7 @@ export async function loadFromFile(file, { targetSize = 0.35, color } = {}) {
   if (name.endsWith(".stl")) {
     const root = new THREE.Group();
     root.name = "modelRoot";
-    root.add(meshFromStlBuffer(buffer, color ?? 0xb8d4e8));
+    root.add(meshFromStlBuffer(buffer, color));
     return fitAndCenter(root, targetSize);
   }
 

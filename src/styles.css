@@ -536,11 +536,18 @@ button.mode.active {
   color: var(--text);
   border-color: var(--accent);
 }
-#canvas-host:fullscreen,
-#canvas-host:-webkit-full-screen {
+body.view-fill .topbar,
+body.view-fill .subbar,
+body.view-fill .rail,
+body.view-fill .statusbar {
+  display: none;
+}
+body.view-fill #canvas-host {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
   width: 100%;
   height: 100%;
-  background: #000;
 }
 #canvas-host canvas {
   display: block;
