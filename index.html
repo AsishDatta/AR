@@ -67,7 +67,6 @@
               <button type="button" id="btn-bone" class="mode">Show bone</button>
               <button type="button" id="btn-vessels" class="mode">Show vessels</button>
               <button type="button" id="btn-segment" class="mode">Segmentation</button>
-              <button type="button" id="btn-reset" class="mode">Reset</button>
               <button type="button" id="btn-muscle" class="mode">Muscle view</button>
             </div>
           </div>
@@ -81,7 +80,7 @@
                 <input id="file-input" type="file" accept=".stl,.ply,model/stl" />
               </label>
               <form class="url-load" id="model-url-form">
-                <input id="model-url" type="text" inputmode="url" value="/models/ct_bone_vessels.stl" placeholder="/models/scan.stl or https://…" autocomplete="off" spellcheck="false" aria-label="Model address" />
+                <input id="model-url" type="text" inputmode="url" value="/models/whole_bone_vessel.ply" placeholder="/models/scan.stl or https://…" autocomplete="off" spellcheck="false" aria-label="Model address" />
                 <button type="submit">Load</button>
               </form>
             </section>
@@ -93,11 +92,11 @@
                 <button type="button" id="btn-vessels-file" class="mode">Choose vessels file</button>
               </div>
               <form class="url-load" id="bone-url-form">
-                <input id="bone-url" type="text" inputmode="url" value="/models/whole_spine_009Y_neck.stl" placeholder="Bone .stl address" autocomplete="off" spellcheck="false" aria-label="Bone address" />
+                <input id="bone-url" type="text" inputmode="url" value="/models/bone.stl" placeholder="Bone .stl address" autocomplete="off" spellcheck="false" aria-label="Bone address" />
                 <button type="submit">Load</button>
               </form>
               <form class="url-load" id="vessel-url-form">
-                <input id="vessel-url" type="text" inputmode="url" value="/models/ct_bone_vessels_v4_crop_vessels.stl" placeholder="Vessels .stl address" autocomplete="off" spellcheck="false" aria-label="Vessels address" />
+                <input id="vessel-url" type="text" inputmode="url" value="/models/vessels.stl" placeholder="Vessels .stl address" autocomplete="off" spellcheck="false" aria-label="Vessels address" />
                 <button type="submit">Load</button>
               </form>
             </section>
@@ -113,27 +112,13 @@
           <button type="button" id="btn-fullscreen" class="fullscreen-btn" aria-pressed="false">Full screen</button>
           <div id="segment-panel" class="segment-panel" hidden>
             <h3>Segmentation</h3>
-            <p>Drag a box face to cut away the extra part. Apply keeps the inside and shows that new STL.</p>
-            <div class="bound-grid">
-              <label for="seg-xmin">X min</label>
-              <input id="seg-xmin" type="number" step="0.1" />
-              <label for="seg-xmax">X max</label>
-              <input id="seg-xmax" type="number" step="0.1" />
-              <label for="seg-ymin">Y min</label>
-              <input id="seg-ymin" type="number" step="0.1" />
-              <label for="seg-ymax">Y max</label>
-              <input id="seg-ymax" type="number" step="0.1" />
-              <label for="seg-zmin">Z min</label>
-              <input id="seg-zmin" type="number" step="0.1" />
-              <label for="seg-zmax">Z max</label>
-              <input id="seg-zmax" type="number" step="0.1" />
-            </div>
+            <p class="segment-hint">Drag a box face to cut away the extra part. Apply keeps the inside.</p>
             <div class="segment-actions">
               <button type="button" id="btn-seg-fit">Fit box</button>
               <button type="button" id="btn-seg-reset">Reset</button>
               <button type="button" id="btn-seg-cancel">Cancel</button>
+              <button type="button" id="btn-seg-apply" class="segment-apply">Apply</button>
             </div>
-            <button type="button" id="btn-seg-apply" class="segment-apply">Apply</button>
           </div>
           <div id="viewport-empty">
             <p class="empty-kicker">PLANATOMY</p>

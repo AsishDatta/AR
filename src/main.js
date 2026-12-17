@@ -754,7 +754,7 @@ bindAddressForm(vesselUrlForm, vesselUrlInput, loadVesselAddress);
 
 btnBoth?.addEventListener("click", async () => {
   const mainName = mainLayer.children[0]?.name || "";
-  const keepCurrent = mainName === "ct_bone_vessels.stl" || mainName === "ct_bone_vessels_crop.stl";
+  const keepCurrent = mainName === "whole_bone_vessel.ply" || mainName === "whole_bone_vessel_crop.ply";
   if (!keepCurrent) {
     try {
       await loadModelAddress(DEFAULT_MODEL_URL);
@@ -766,7 +766,7 @@ btnBoth?.addEventListener("click", async () => {
   }
   exclusive = null;
   applyExclusiveView();
-  setStatus(`Showing ${mainLayer.children[0]?.name || "ct_bone_vessels.stl"}`);
+  setStatus(`Showing ${mainLayer.children[0]?.name || "whole_bone_vessel.ply"}`);
 });
 
 btnBone?.addEventListener("click", () => {
@@ -1107,6 +1107,15 @@ cropSession = createCropSession({
   onStatus: setStatus,
   onOpenChange(open) {
     document.getElementById("btn-segment")?.classList.toggle("active", open);
+    if (open && window.matchMedia("(max-width: 760px)").matches) {
+      const tools = document.getElementById("view-tools");
+      const toggle = document.getElementById("btn-panel");
+      if (tools) tools.hidden = true;
+      if (toggle) {
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.textContent = "▸";
+      }
+    }
   },
   onCropped({ name, triangles }) {
     setStatus(`Showing ${name} · ${triangles.toLocaleString()} triangles`);
@@ -1124,7 +1133,6 @@ function resetVisibleModel() {
   }
   setStatus(`Reset to ${restored.name} · ${restored.triangles.toLocaleString()} triangles`);
 }
-document.getElementById("btn-reset")?.addEventListener("click", resetVisibleModel);
 document.getElementById("btn-seg-reset")?.addEventListener("click", resetVisibleModel);
 document.getElementById("btn-muscle")?.addEventListener("click", () => showPermission("Muscle view"));
 document.getElementById("permit-close")?.addEventListener("click", hidePermission);
@@ -1146,9 +1154,9 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" || event.key === "Enter") dismissSplash();
 });
 
-const DEFAULT_MODEL_URL = "/models/ct_bone_vessels.stl";
-const DEFAULT_BONE_URL = "/models/whole_spine_009Y_neck.stl";
-const DEFAULT_VESSEL_URL = "/models/ct_bone_vessels_v4_crop_vessels.stl";
+const DEFAULT_MODEL_URL = "/models/whole_bone_vessel.ply";
+const DEFAULT_BONE_URL = "/models/bone.stl";
+const DEFAULT_VESSEL_URL = "/models/vessels.stl";
 
 async function loadDefaultMeshes() {
   const jobs = [
@@ -1167,7 +1175,7 @@ async function loadDefaultMeshes() {
     }
   }
   if (loaded === jobs.length) {
-    setStatus("Loaded ct_bone_vessels.stl · bone and vessels ready");
+    setStatus("Loaded whole_bone_vessel.ply · bone and vessels ready");
   }
 }
 

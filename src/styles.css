@@ -547,7 +547,7 @@ button.mode.active {
   top: 52px;
   right: 12px;
   z-index: 4;
-  width: min(300px, calc(100% - 24px));
+  width: min(320px, calc(100% - 24px));
   padding: 12px;
   border: 1px solid var(--border-light);
   border-radius: 6px;
@@ -589,9 +589,10 @@ button.mode.active {
   font-size: 11px;
 }
 .segment-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
-  margin-bottom: 8px;
+  margin: 0;
 }
 .segment-actions button {
   flex: 1;
@@ -607,13 +608,13 @@ button.mode.active {
 }
 .segment-actions button:hover { border-color: var(--accent); color: var(--text); }
 .segment-apply {
-  width: 100%;
+  width: auto;
   border: 0;
   border-radius: 4px;
   background: var(--accent);
   color: #041016;
-  padding: 10px 12px;
-  font-size: 13px;
+  padding: 7px 8px;
+  font-size: 12px;
   font-weight: 800;
   font-family: var(--ui);
   cursor: pointer;
@@ -867,13 +868,17 @@ body.view-fill #canvas-host {
   }
   .fullscreen-btn { top: 8px; right: 60px; z-index: 6; }
   .segment-panel {
-    top: 60px;
-    left: 12px;
-    right: 12px;
+    top: auto;
+    bottom: 8px;
+    left: 8px;
+    right: 8px;
     width: auto;
-    max-height: calc(100% - 72px);
-    overflow: auto;
+    max-height: none;
+    padding: 8px;
   }
+  .segment-panel h3,
+  .segment-hint { display: none; }
+  .segment-actions button { padding: 8px 4px; font-size: 12px; }
 
   .statusbar {
     height: auto;
