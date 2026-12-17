@@ -638,18 +638,8 @@ function swapLayer(layer, root) {
 }
 
 function syncAnatomyButtons() {
-  if (btnBone) {
-    btnBone.textContent = !boneReady ? "Load Bone" : exclusive === "bone" ? "Hide Bone" : "Show Bone";
-    btnBone.classList.toggle("active", exclusive === "bone");
-  }
-  if (btnVessels) {
-    btnVessels.textContent = !vesselsReady
-      ? "Load Vessels"
-      : exclusive === "vessels"
-        ? "Hide Vessels"
-        : "Show Vessels";
-    btnVessels.classList.toggle("active", exclusive === "vessels");
-  }
+  if (btnBone) btnBone.classList.toggle("active", exclusive === "bone");
+  if (btnVessels) btnVessels.classList.toggle("active", exclusive === "vessels");
 }
 
 function applyExclusiveView() {
@@ -1021,6 +1011,38 @@ function playOpening() {
 playOpening();
 document.getElementById("splash-enter")?.addEventListener("click", dismissSplash);
 document.getElementById("splash-dismiss")?.addEventListener("click", dismissSplash);
+document.getElementById("btn-bone-file")?.addEventListener("click", () => boneInput?.click());
+document.getElementById("btn-vessels-file")?.addEventListener("click", () => vesselInput?.click());
+
+const loadPanel = document.getElementById("load-panel");
+const btnPanel = document.getElementById("btn-panel");
+btnPanel?.addEventListener("click", () => {
+  if (!loadPanel || !btnPanel) return;
+  const open = loadPanel.hidden;
+  loadPanel.hidden = !open;
+  btnPanel.setAttribute("aria-expanded", open ? "true" : "false");
+  btnPanel.textContent = open ? "◂" : "▸";
+  requestAnimationFrame(fitCanvas);
+});
+
+function showPermission(feature) {
+  const permit = document.getElementById("permit");
+  const text = document.getElementById("permit-text");
+  if (!permit) return;
+  if (text) text.textContent = `You do not have the permission to open ${feature}.`;
+  permit.hidden = false;
+}
+function hidePermission() {
+  const permit = document.getElementById("permit");
+  if (permit) permit.hidden = true;
+}
+document.getElementById("btn-segment")?.addEventListener("click", () => showPermission("Segmentation"));
+document.getElementById("btn-muscle")?.addEventListener("click", () => showPermission("Muscle view"));
+document.getElementById("permit-close")?.addEventListener("click", hidePermission);
+document.getElementById("permit")?.addEventListener("click", (event) => {
+  if (event.target?.id === "permit") hidePermission();
+});
+
 document.getElementById("btn-patient-more")?.addEventListener("click", () => {
   const more = document.getElementById("patient-more");
   const btn = document.getElementById("btn-patient-more");
@@ -1034,3 +1056,30 @@ window.addEventListener("keydown", (event) => {
   if (!document.getElementById("splash")) return;
   if (event.key === "Escape" || event.key === "Enter") dismissSplash();
 });
+
+const DEFAULT_MODEL_URL = "/models/ct_bone_vessels.stl";
+const DEFAULT_BONE_URL = "/models/whole_spine_009Y_neck.stl";
+const DEFAULT_VESSEL_URL = "/models/ct_bone_vessels_v4_crop_vessels.stl";
+
+async function loadDefaultMeshes() {
+  const jobs = [
+    [DEFAULT_MODEL_URL, loadModelAddress],
+    [DEFAULT_BONE_URL, loadBoneAddress],
+    [DEFAULT_VESSEL_URL, loadVesselAddress],
+  ];
+  let loaded = 0;
+  for (const [url, load] of jobs) {
+    try {
+      await load(url);
+      loaded += 1;
+    } catch (err) {
+      console.error(err);
+      setStatus(`Load failed: ${err.message || err}`);
+    }
+  }
+  if (loaded === jobs.length) {
+    setStatus("Loaded ct_bone_vessels.stl · bone and vessels ready");
+  }
+}
+
+loadDefaultMeshes();
