@@ -658,6 +658,49 @@ body.view-fill #canvas-host {
   line-height: 1.45;
 }
 #viewport-empty[hidden] { display: none; }
+.model-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  width: min(320px, calc(100% - 48px));
+  transform: translate(-50%, -50%);
+  padding: 16px 18px 18px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: rgba(8, 18, 28, 0.92);
+  pointer-events: none;
+}
+.model-loading[hidden] { display: none; }
+.model-loading p {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.model-loading-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #163044;
+}
+.model-loading-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-dark), var(--accent));
+  transition: width 120ms linear;
+}
+.model-loading-bar.is-indeterminate {
+  width: 38%;
+  transition: none;
+  animation: model-load-slide 1.05s ease-in-out infinite;
+}
+@keyframes model-load-slide {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(280%); }
+}
 .empty-kicker {
   margin: 0 0 8px;
   letter-spacing: 3px;

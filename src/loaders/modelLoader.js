@@ -357,18 +357,46 @@ export function createDemoMesh() {
   return root;
 }
 
-export async function loadFromUrl(url, { targetSize = 0.35, color } = {}) {
+async function readResponseBuffer(response, onProgress) {
+  const total = Number(response.headers.get("content-length")) || 0;
+  if (!response.body) {
+    const buffer = await response.arrayBuffer();
+    onProgress?.({ phase: "download", received: buffer.byteLength, total: buffer.byteLength || total });
+    return buffer;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let received = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.byteLength;
+    onProgress?.({ phase: "download", received, total });
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes.buffer;
+}
+
+export async function loadFromUrl(url, { targetSize = 0.35, color, onProgress } = {}) {
   const lower = url.split("?")[0].split("#")[0].toLowerCase();
   if (lower.endsWith(".stl") || lower.endsWith(".ply")) {
     let buffer;
     try {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      buffer = await response.arrayBuffer();
+      buffer = await readResponseBuffer(response, onProgress);
     } catch (err) {
       if (err instanceof TypeError) throw new Error("Cannot fetch that address");
       throw err;
     }
+    onProgress?.({ phase: "parse" });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
     const root = new THREE.Group();
     root.name = "modelRoot";
     root.add(lower.endsWith(".ply") ? meshFromPlyBuffer(buffer, color) : meshFromStlBuffer(buffer, color));
@@ -383,9 +411,13 @@ export async function loadFromUrl(url, { targetSize = 0.35, color } = {}) {
   return fitModel(root, targetSize);
 }
 
-export async function loadFromFile(file, { targetSize = 0.35, color } = {}) {
+export async function loadFromFile(file, { targetSize = 0.35, color, onProgress } = {}) {
   const name = file.name.toLowerCase();
+  onProgress?.({ phase: "download", received: 0, total: file.size || 0 });
   const buffer = await file.arrayBuffer();
+  onProgress?.({ phase: "download", received: buffer.byteLength, total: buffer.byteLength });
+  onProgress?.({ phase: "parse" });
+  await new Promise((resolve) => requestAnimationFrame(resolve));
 
   if (name.endsWith(".stl")) {
     const root = new THREE.Group();

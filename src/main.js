@@ -307,6 +307,50 @@ function setStatus(msg) {
   syncViewerChrome();
 }
 
+let modelLoadCount = 0;
+
+function showModelLoading() {
+  modelLoadCount += 1;
+  const overlay = document.getElementById("model-loading");
+  const bar = document.getElementById("model-loading-bar");
+  const label = document.getElementById("model-loading-label");
+  if (overlay) overlay.hidden = false;
+  if (bar) {
+    bar.classList.add("is-indeterminate");
+    bar.style.width = "";
+  }
+  if (label) label.textContent = "Loading model";
+}
+
+function updateModelLoading(info) {
+  const bar = document.getElementById("model-loading-bar");
+  const label = document.getElementById("model-loading-label");
+  if (!bar || !label) return;
+  if (info?.phase === "parse") {
+    bar.classList.add("is-indeterminate");
+    bar.style.width = "";
+    label.textContent = "Preparing model";
+    return;
+  }
+  if (info?.total > 0) {
+    const pct = Math.min(100, Math.round((info.received / info.total) * 100));
+    bar.classList.remove("is-indeterminate");
+    bar.style.width = `${pct}%`;
+    label.textContent = `Loading model ${pct}%`;
+    return;
+  }
+  bar.classList.add("is-indeterminate");
+  bar.style.width = "";
+  label.textContent = "Loading model";
+}
+
+function hideModelLoading() {
+  modelLoadCount = Math.max(0, modelLoadCount - 1);
+  if (modelLoadCount) return;
+  const overlay = document.getElementById("model-loading");
+  if (overlay) overlay.hidden = true;
+}
+
 function syncViewerChrome() {
   if (typeof mainLayer === "undefined") return;
   const hasMain = mainLayer.children.length > 0;
@@ -672,38 +716,53 @@ async function loadModelAddress(url) {
   assertMeshAddress(url);
   const name = meshNameFromAddress(url);
   setStatus(`Loading ${name}…`);
-  const root = await loadFromUrl(url);
-  root.name = name;
-  swapLayer(mainLayer, root);
-  exclusive = null;
-  applyExclusiveView();
-  setStatus(`Loaded ${name}`);
+  showModelLoading();
+  try {
+    const root = await loadFromUrl(url, { onProgress: updateModelLoading });
+    root.name = name;
+    swapLayer(mainLayer, root);
+    exclusive = null;
+    applyExclusiveView();
+    setStatus(`Loaded ${name}`);
+  } finally {
+    hideModelLoading();
+  }
 }
 
 async function loadBoneAddress(url) {
   assertMeshAddress(url);
   const name = meshNameFromAddress(url);
   setStatus(`Loading bone ${name}…`);
-  const root = await loadFromUrl(url, { color: BONE_COLOR });
-  root.name = name;
-  swapLayer(boneLayer, root);
-  boneReady = true;
-  if (exclusive === "bone") exclusive = null;
-  applyExclusiveView();
-  setStatus(`Bone loaded (${name}) — hidden until you press Show Bone`);
+  showModelLoading();
+  try {
+    const root = await loadFromUrl(url, { color: BONE_COLOR, onProgress: updateModelLoading });
+    root.name = name;
+    swapLayer(boneLayer, root);
+    boneReady = true;
+    if (exclusive === "bone") exclusive = null;
+    applyExclusiveView();
+    setStatus(`Bone loaded (${name}) — hidden until you press Show Bone`);
+  } finally {
+    hideModelLoading();
+  }
 }
 
 async function loadVesselAddress(url) {
   assertMeshAddress(url);
   const name = meshNameFromAddress(url);
   setStatus(`Loading vessels ${name}…`);
-  const root = await loadFromUrl(url, { color: VESSEL_COLOR });
-  root.name = name;
-  swapLayer(vesselLayer, root);
-  vesselsReady = true;
-  if (exclusive === "vessels") exclusive = null;
-  applyExclusiveView();
-  setStatus(`Vessels loaded (${name}) — hidden until you press Show Vessels`);
+  showModelLoading();
+  try {
+    const root = await loadFromUrl(url, { color: VESSEL_COLOR, onProgress: updateModelLoading });
+    root.name = name;
+    swapLayer(vesselLayer, root);
+    vesselsReady = true;
+    if (exclusive === "vessels") exclusive = null;
+    applyExclusiveView();
+    setStatus(`Vessels loaded (${name}) — hidden until you press Show Vessels`);
+  } finally {
+    hideModelLoading();
+  }
 }
 
 function bindAddressForm(form, input, load) {
@@ -729,7 +788,8 @@ fileInput?.addEventListener("change", async () => {
   if (!file) return;
   try {
     setStatus(`Loading ${file.name}…`);
-    const root = await loadFromFile(file);
+    showModelLoading();
+    const root = await loadFromFile(file, { onProgress: updateModelLoading });
     root.name = file.name;
     swapLayer(mainLayer, root);
     exclusive = null;
@@ -738,6 +798,8 @@ fileInput?.addEventListener("change", async () => {
   } catch (err) {
     console.error(err);
     setStatus(`Load failed: ${err.message || err}`);
+  } finally {
+    hideModelLoading();
   }
 });
 
@@ -788,7 +850,8 @@ boneInput?.addEventListener("change", async () => {
   }
   try {
     setStatus(`Loading bone ${file.name}…`);
-    const root = await loadFromFile(file, { color: BONE_COLOR });
+    showModelLoading();
+    const root = await loadFromFile(file, { color: BONE_COLOR, onProgress: updateModelLoading });
     root.name = file.name;
     swapLayer(boneLayer, root);
     boneReady = true;
@@ -798,6 +861,8 @@ boneInput?.addEventListener("change", async () => {
   } catch (err) {
     console.error(err);
     setStatus(`Bone load failed: ${err.message || err}`);
+  } finally {
+    hideModelLoading();
   }
 });
 
@@ -811,7 +876,8 @@ vesselInput?.addEventListener("change", async () => {
   }
   try {
     setStatus(`Loading vessels ${file.name}…`);
-    const root = await loadFromFile(file, { color: VESSEL_COLOR });
+    showModelLoading();
+    const root = await loadFromFile(file, { color: VESSEL_COLOR, onProgress: updateModelLoading });
     root.name = file.name;
     swapLayer(vesselLayer, root);
     vesselsReady = true;
@@ -821,6 +887,8 @@ vesselInput?.addEventListener("change", async () => {
   } catch (err) {
     console.error(err);
     setStatus(`Vessels load failed: ${err.message || err}`);
+  } finally {
+    hideModelLoading();
   }
 });
 
