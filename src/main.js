@@ -316,17 +316,10 @@ function syncViewerChrome() {
   const vesselEl = document.getElementById("sum-vessels");
   const readyEl = document.getElementById("sum-ready");
   const empty = document.getElementById("viewport-empty");
-  const chip = document.getElementById("case-chip");
-  const shownLayer = exclusive === "bone" ? boneLayer : exclusive === "vessels" ? vesselLayer : mainLayer;
-  const shownName = shownLayer?.children[0]?.name;
   if (modelEl) modelEl.textContent = hasMain ? mainLayer.children[0].name || "Loaded" : "—";
   if (boneEl) boneEl.textContent = !boneReady ? "—" : exclusive === "bone" ? "Visible" : "Loaded";
   if (vesselEl) vesselEl.textContent = !vesselsReady ? "—" : exclusive === "vessels" ? "Visible" : "Loaded";
   if (empty) empty.hidden = occupied;
-  if (chip) {
-    chip.textContent = occupied ? (shownName || "Model loaded") : "No model loaded";
-    chip.classList.toggle("is-live", occupied);
-  }
   if (readyEl) {
     readyEl.textContent = occupied
       ? "Viewer ready. Drag to orbit the view."
@@ -752,42 +745,38 @@ bindAddressForm(modelUrlForm, modelUrlInput, loadModelAddress);
 bindAddressForm(boneUrlForm, boneUrlInput, loadBoneAddress);
 bindAddressForm(vesselUrlForm, vesselUrlInput, loadVesselAddress);
 
-btnBoth?.addEventListener("click", async () => {
+function isSpineBoneName(name) {
+  return name === "spine_C4_L5_bone.stl" || name === "spine_C4_L5_bone_crop.stl";
+}
+
+async function showSpineBone() {
   const mainName = mainLayer.children[0]?.name || "";
-  const keepCurrent = mainName === "whole_bone_vessel.ply" || mainName === "whole_bone_vessel_crop.ply";
-  if (!keepCurrent) {
+  const boneName = boneLayer.children[0]?.name || "";
+  if (!isSpineBoneName(mainName) && !isSpineBoneName(boneName)) {
     try {
       await loadModelAddress(DEFAULT_MODEL_URL);
     } catch (err) {
       console.error(err);
       setStatus(`Load failed: ${err.message || err}`);
-      return;
+      return false;
     }
   }
-  exclusive = null;
+  exclusive = isSpineBoneName(boneLayer.children[0]?.name || "") ? "bone" : null;
   applyExclusiveView();
-  setStatus(`Showing ${mainLayer.children[0]?.name || "whole_bone_vessel.ply"}`);
+  const shown = exclusive === "bone" ? boneLayer.children[0]?.name : mainLayer.children[0]?.name;
+  setStatus(`Showing ${shown || "spine_C4_L5_bone.stl"}`);
+  return true;
+}
+
+btnBoth?.addEventListener("click", () => {
+  showSpineBone();
 });
 
 btnBone?.addEventListener("click", () => {
-  if (!boneReady) {
-    boneInput?.click();
-    return;
-  }
-  exclusive = exclusive === "bone" ? null : "bone";
-  applyExclusiveView();
-  setStatus(exclusive === "bone" ? "Showing bone only" : "Bone hidden");
+  showSpineBone();
 });
 
-btnVessels?.addEventListener("click", () => {
-  if (!vesselsReady) {
-    vesselInput?.click();
-    return;
-  }
-  exclusive = exclusive === "vessels" ? null : "vessels";
-  applyExclusiveView();
-  setStatus(exclusive === "vessels" ? "Showing vessels only" : "Vessels hidden");
-});
+btnVessels?.addEventListener("click", () => showPermission("Muscle view"));
 
 boneInput?.addEventListener("change", async () => {
   const file = boneInput.files?.[0];
@@ -1154,28 +1143,15 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" || event.key === "Enter") dismissSplash();
 });
 
-const DEFAULT_MODEL_URL = "/models/whole_bone_vessel.ply";
-const DEFAULT_BONE_URL = "/models/bone.stl";
-const DEFAULT_VESSEL_URL = "/models/vessels.stl";
+const DEFAULT_MODEL_URL = "/models/spine_C4_L5_bone.stl";
 
 async function loadDefaultMeshes() {
-  const jobs = [
-    [DEFAULT_MODEL_URL, loadModelAddress],
-    [DEFAULT_BONE_URL, loadBoneAddress],
-    [DEFAULT_VESSEL_URL, loadVesselAddress],
-  ];
-  let loaded = 0;
-  for (const [url, load] of jobs) {
-    try {
-      await load(url);
-      loaded += 1;
-    } catch (err) {
-      console.error(err);
-      setStatus(`Load failed: ${err.message || err}`);
-    }
-  }
-  if (loaded === jobs.length) {
-    setStatus("Loaded whole_bone_vessel.ply · bone and vessels ready");
+  try {
+    await loadModelAddress(DEFAULT_MODEL_URL);
+    setStatus("Loaded spine_C4_L5_bone.stl");
+  } catch (err) {
+    console.error(err);
+    setStatus(`Load failed: ${err.message || err}`);
   }
 }
 
